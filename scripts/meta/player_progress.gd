@@ -33,6 +33,8 @@ var mission_paid: PackedInt32Array = PackedInt32Array()
 var chest_paid: bool = false
 var missions_completed: int = 0
 var boss_defeated: bool = false
+## Títulos de los niveles cuyo jefe ya cayó.
+var bosses: PackedStringArray = PackedStringArray()
 var stages_cleared: int = 0
 var total_runs: int = 0
 var total_distance: int = 0
@@ -112,6 +114,9 @@ func apply_run(summary: Dictionary, day: int, key: String) -> Dictionary:
 	if bool(summary.get(&"cleared", false)) and int(summary.get(&"stage", -1)) >= 0:
 		if bool(summary.get(&"boss", false)):
 			boss_defeated = true
+			var title: String = String(summary.get(&"stage_title", ""))
+			if not title.is_empty() and not bosses.has(title):
+				bosses.append(title)
 	# Niveles estándar superados en total (lo cuenta main con SettingsStore).
 	stages_cleared = maxi(stages_cleared, int(summary.get(&"stages_cleared", 0)))
 	var list: Array[DailyMissions.Mission] = missions_for(day)
@@ -135,13 +140,17 @@ func apply_run(summary: Dictionary, day: int, key: String) -> Dictionary:
 # ------------------------------------------------------------------ armario
 
 func is_unlocked(item: Cosmetics.Item) -> bool:
+	if item.unlock.begins_with(Cosmetics.UNLOCK_BOSS_PREFIX):
+		return bosses.has(item.unlock.trim_prefix(Cosmetics.UNLOCK_BOSS_PREFIX))
 	match item.unlock:
 		Cosmetics.UNLOCK_STREAK_7:
 			return best_streak >= 7
-		Cosmetics.UNLOCK_BOSS:
-			return boss_defeated
+		Cosmetics.UNLOCK_STREAK_14:
+			return best_streak >= 14
 		Cosmetics.UNLOCK_MISSIONS_10:
 			return missions_completed >= 10
+		Cosmetics.UNLOCK_MISSIONS_30:
+			return missions_completed >= 30
 		Cosmetics.UNLOCK_ALL_STAGES:
 			return stages_cleared >= LevelCatalog.stages().size()
 	return true
@@ -198,6 +207,7 @@ static func load_from(path: String = PATH) -> PlayerProgress:
 	p.chest_paid = bool(cfg.get_value(SECTION, "chest_paid", false))
 	p.missions_completed = int(cfg.get_value(SECTION, "missions_completed", 0))
 	p.boss_defeated = bool(cfg.get_value(SECTION, "boss_defeated", false))
+	p.bosses = PackedStringArray(cfg.get_value(SECTION, "bosses", PackedStringArray()))
 	p.stages_cleared = int(cfg.get_value(SECTION, "stages_cleared", 0))
 	p.total_runs = int(cfg.get_value(SECTION, "total_runs", 0))
 	p.total_distance = int(cfg.get_value(SECTION, "total_distance", 0))
@@ -208,7 +218,7 @@ func save_to(path: String = PATH) -> void:
 	var cfg := ConfigFile.new()
 	for key: String in ["gems", "owned", "equipped", "best", "streak", "best_streak", "last_day",
 			"missions_day", "mission_progress", "mission_paid", "chest_paid", "missions_completed",
-			"boss_defeated", "stages_cleared", "total_runs", "total_distance"]:
+			"boss_defeated", "bosses", "stages_cleared", "total_runs", "total_distance"]:
 		cfg.set_value(SECTION, key, get(key))
 	var err: Error = cfg.save(path)
 	if err != OK:

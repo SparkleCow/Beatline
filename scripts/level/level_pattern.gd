@@ -15,7 +15,10 @@ extends RefCounted
 ## EMPTY/WALL/LOW son la base. GAP y LONG_GAP son huecos en la pista (corto / abismo),
 ## PLATFORM es un carril elevado al que hay que subirse saltando, RAMP lanza un súper
 ## salto y MOVER es un muro que baila entre dos carriles (para el camino cuenta como muro).
-enum Kind { EMPTY = 0, WALL = 1, LOW = 2, GAP = 3, LONG_GAP = 4, PLATFORM = 5, RAMP = 6, MOVER = 7 }
+## CRUSHER es una prensa que llega abajo (muro) y CRUSHER_OPEN una que llega arriba (libre):
+## las dos bombean al ritmo, hay que leer en qué tiempo bajan.
+enum Kind { EMPTY = 0, WALL = 1, LOW = 2, GAP = 3, LONG_GAP = 4, PLATFORM = 5, RAMP = 6, MOVER = 7,
+		CRUSHER = 8, CRUSHER_OPEN = 9 }
 
 const NO_GEM: int = -1
 const BASE_LANE_COUNT: int = 3
@@ -32,6 +35,10 @@ const RAMP_LANDING_MARGIN_BEATS: float = 0.25
 const OPEN_SPAN_BEATS: float = 4.0
 ## Margen (beats) hacia dentro del tramo para considerar el borde realmente abierto.
 const OPEN_EDGE_MARGIN_BEATS: float = 0.6
+## Los tramos ESPEJO duran 2 compases, se deciden por compás y no empiezan antes de este beat.
+const MIRROR_SPAN_BEATS: float = 8.0
+const MIRROR_MIN_BEAT: float = 16.0
+const SALT_MIRROR: String = "mirror"
 
 
 class Row:
@@ -58,6 +65,8 @@ class Row:
 var rows: Array[Row] = []
 ## Tramos sin rieles, en beats (x = inicio, y = fin). Ordenados y sin solaparse.
 var open_spans: Array[Vector2] = []
+## Tramos ESPEJO (controles invertidos), en beats. RNG propio: no altera el resto del nivel.
+var mirror_spans: Array[Vector2] = []
 var lane_count: int = 3
 var start_lane: int = 1
 var bpm: float = 120.0
@@ -81,6 +90,7 @@ var boss_start_beat: float = -1.0
 
 var _difficulty: DifficultyConfig
 var _rng := RandomNumberGenerator.new()
+var _mirror_rng := RandomNumberGenerator.new()
 var _next_candidate_beat: float = 0.0
 var _last_row_time: float = -INF
 var _reachable_mask: int = 0
@@ -91,6 +101,7 @@ var _max_head: float = 0.0
 func _init(level_seed: int, p_bpm: float, game: GameConfig, difficulty: DifficultyConfig) -> void:
 	_difficulty = difficulty
 	_rng.seed = level_seed
+	_mirror_rng.seed = DailySeed.derive(level_seed, SALT_MIRROR)
 	bpm = p_bpm
 	lane_count = game.lane_count
 	start_lane = game.center_lane()
@@ -125,6 +136,7 @@ func generate_until(beat_limit: float) -> void:
 		_next_candidate_beat += BEAT_SUBDIVISION
 		var t: float = b * seconds_per_beat
 		_maybe_open_span(b)
+		_maybe_mirror_span(b)
 		var progress: float = _progress(b)
 		var is_offbeat: bool = absf(b - roundf(b)) > OFFBEAT_EPSILON
 		var boss: bool = in_boss_phase(b)
@@ -167,7 +179,7 @@ static func passable_mask(lanes: PackedInt32Array, can_jump: bool) -> int:
 	var mask: int = 0
 	for i: int in lanes.size():
 		var kind: int = lanes[i]
-		if kind == Kind.EMPTY or kind == Kind.RAMP or (can_jump and needs_jump(kind)):
+		if kind == Kind.EMPTY or kind == Kind.RAMP or kind == Kind.CRUSHER_OPEN or (can_jump and needs_jump(kind)):
 			mask |= 1 << i
 	return mask
 
@@ -179,7 +191,7 @@ static func needs_jump(kind: int) -> bool:
 
 ## Tipos que bloquean el carril sin remedio.
 static func is_solid(kind: int) -> bool:
-	return kind == Kind.WALL or kind == Kind.MOVER
+	return kind == Kind.WALL or kind == Kind.MOVER or kind == Kind.CRUSHER
 
 
 ## True si en ese beat el borde está realmente abierto (con margen: lo que se ve manda).
@@ -194,6 +206,23 @@ func in_open_span(beat_value: float) -> bool:
 		if open_spans[i].x <= beat_value:
 			return beat_value < open_spans[i].y
 	return false
+
+
+## True si en ese beat los controles están invertidos.
+func in_mirror_span(beat_value: float) -> bool:
+	for span: Vector2 in mirror_spans:
+		if span.x <= beat_value and beat_value < span.y:
+			return true
+	return false
+
+
+func _maybe_mirror_span(b: float) -> void:
+	if _difficulty.mirror_probability <= 0.0 or b < MIRROR_MIN_BEAT:
+		return
+	if absf(fposmod(b, MIRROR_SPAN_BEATS)) > OFFBEAT_EPSILON:
+		return
+	if _mirror_rng.randf() < _difficulty.mirror_probability:
+		mirror_spans.append(Vector2(b, b + MIRROR_SPAN_BEATS))
 
 
 func _maybe_open_span(b: float) -> void:
@@ -286,6 +315,11 @@ func _add_row(b: float, t: float, progress: float) -> void:
 
 	if passable_mask(lanes, false) == (1 << lane_count) - 1:
 		return  # Fila vacía tras la corrección: no se agrega ni cambia el estado.
+	if _difficulty.crusher_decoy_probability > 0.0:
+		# Prensas señuelo: ocupan carriles libres pero llegan arriba (no cambian el camino).
+		for i: int in lane_count:
+			if lanes[i] == Kind.EMPTY and _rng.randf() < _difficulty.crusher_decoy_probability:
+				lanes[i] = Kind.CRUSHER_OPEN
 	var row := Row.new(b, t, lanes)
 	for kind: int in lanes:
 		row.head = maxf(row.head, _head_of(kind))
@@ -347,7 +381,11 @@ func _jump_kind() -> int:
 
 func _wall_kind(boss: bool = false) -> int:
 	var p: float = _difficulty.boss_mover_probability if boss else _difficulty.mover_probability
-	return Kind.MOVER if _rng.randf() < p else Kind.WALL
+	if _rng.randf() < p:
+		return Kind.MOVER
+	if _difficulty.crusher_probability > 0.0 and _rng.randf() < _difficulty.crusher_probability:
+		return Kind.CRUSHER
+	return Kind.WALL
 
 
 ## Rampa obligatoria: muros en todos los carriles menos uno alcanzable, que tiene la rampa.

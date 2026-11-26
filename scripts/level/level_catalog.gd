@@ -93,6 +93,61 @@ static func stages() -> Array[Stage]:
 					Vector3(204, 0.0, 0.0),
 				]),
 			}), 64, "black_signal_150bpm", LevelTheme.Id.BLACK_SIGNAL))
+	# ---------------- HARDCORE ----------------
+	# 4 — Sigilo neón: prensas al ritmo (leer en qué tiempo bajan) y el jefe doble GEMINI.
+	_stages.append(Stage.new("NEON_SIGIL.EXE", "HARDCORE · prensas · jefe GEMINI", 142004,
+			_variant(HARD_DIFFICULTY, "Nivel 4", {
+				&"start_density": 0.95, &"min_reaction_time": 0.32, &"min_time_per_lane_move": 0.17,
+				&"crusher_probability": 0.55, &"crusher_decoy_probability": 0.35, &"mover_probability": 0.25,
+				&"offbeat_unlock_progress": 0.05, &"offbeat_probability": 0.55, &"long_gap_probability": 0.25,
+				&"boss_start_bar": 54, &"boss_style": Boss.Style.TWINS, &"boss_name": "GEMINI.EXE",
+				&"boss_mover_probability": 0.5,
+				&"speed_sections": PackedVector2Array([
+					Vector2(16, 1.2), Vector2(64, 1.35), Vector2(112, 1.15), Vector2(144, 1.45), Vector2(216, 1.55),
+				]),
+				&"bend_sections": PackedVector3Array([
+					Vector3(8, 0.0025, 0.0), Vector3(40, -0.003, -0.001), Vector3(80, 0.0035, 0.0),
+					Vector3(120, -0.002, -0.0015), Vector3(168, 0.003, 0.0), Vector3(212, 0.0, 0.0),
+				]),
+			}), 64, "neon_sigil_142bpm", LevelTheme.Id.NEON_SIGIL))
+	# 5 — Corazón de cromo: tramos ESPEJO, saltos largos, plataformas y la serpiente OUROBOROS.
+	_stages.append(Stage.new("CHROME_HEART.SYS", "HARDCORE · espejo · jefe OUROBOROS", 156005,
+			_variant(HARD_DIFFICULTY, "Nivel 5", {
+				&"start_density": 0.95, &"min_reaction_time": 0.31, &"min_time_per_lane_move": 0.17,
+				&"mirror_probability": 0.4, &"ramp_gate_probability": 0.12, &"ramp_flight_beats": 3.0,
+				&"ramp_over_abyss": true, &"platform_probability": 0.3, &"crusher_probability": 0.3,
+				&"crusher_decoy_probability": 0.2, &"mover_probability": 0.3, &"open_edge_probability": 0.3,
+				&"offbeat_unlock_progress": 0.05, &"offbeat_probability": 0.6,
+				&"boss_start_bar": 60, &"boss_style": Boss.Style.SERPENT, &"boss_name": "OUROBOROS.SYS",
+				&"boss_mover_probability": 0.55,
+				&"speed_sections": PackedVector2Array([
+					Vector2(16, 1.25), Vector2(56, 1.45), Vector2(104, 1.2), Vector2(152, 1.55), Vector2(240, 1.6),
+				]),
+				&"bend_sections": PackedVector3Array([
+					Vector3(8, -0.003, -0.001), Vector3(36, 0.0035, 0.0), Vector3(72, -0.004, -0.0012),
+					Vector3(112, 0.004, -0.0008), Vector3(160, -0.0035, 0.0), Vector3(236, 0.0, 0.0),
+				]),
+			}), 72, "chrome_heart_156bpm", LevelTheme.Id.CHROME_HEART))
+	# 6 — Catedral del vacío: todo junto, a 170 BPM, y el ojo VOID.EYE que te sigue.
+	_stages.append(Stage.new("VOID_CATHEDRAL.DLL", "HARDCORE · todo junto · jefe VOID.EYE", 170006,
+			_variant(HARD_DIFFICULTY, "Nivel 6", {
+				&"start_density": 1.0, &"max_density": 1.0, &"ramp_bars": 8, &"min_reaction_time": 0.3,
+				&"min_time_per_lane_move": 0.16, &"offbeat_unlock_progress": 0.0, &"offbeat_probability": 0.65,
+				&"mirror_probability": 0.35, &"crusher_probability": 0.45, &"crusher_decoy_probability": 0.3,
+				&"mover_probability": 0.4, &"open_edge_probability": 0.55, &"long_gap_probability": 0.3,
+				&"ramp_gate_probability": 0.1, &"ramp_flight_beats": 2.5, &"ramp_over_abyss": true,
+				&"boss_start_bar": 64, &"boss_style": Boss.Style.EYE, &"boss_name": "VOID.EYE",
+				&"boss_mover_probability": 0.6,
+				&"speed_sections": PackedVector2Array([
+					Vector2(8, 1.2), Vector2(48, 1.4), Vector2(96, 1.25), Vector2(144, 1.6), Vector2(200, 1.35),
+					Vector2(256, 1.65),
+				]),
+				&"bend_sections": PackedVector3Array([
+					Vector3(8, 0.003, -0.001), Vector3(32, -0.004, 0.0), Vector3(64, 0.004, -0.0015),
+					Vector3(104, -0.0045, 0.0), Vector3(148, 0.0035, -0.001), Vector3(196, -0.004, 0.0),
+					Vector3(252, 0.0, 0.0),
+				]),
+			}), 80, "void_cathedral_170bpm", LevelTheme.Id.VOID_CATHEDRAL))
 	for stage: Stage in _stages:
 		TrackLibrary.assign(DailySeed.derive(stage.seed_value, DailySeed.SALT_MUSIC), stage.track)
 		LevelTheme.assign(stage.seed_value, stage.theme)

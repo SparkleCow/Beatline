@@ -79,3 +79,7 @@ theme_ground_line={
 "type": "color",
 "value": Color(0.62, 0.25, 1, 1)
 }
+mirror_mix={
+"type": "float",
+"value": 0.0
+}

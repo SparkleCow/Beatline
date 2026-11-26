@@ -99,7 +99,10 @@ func test_locker_buy_equip_and_locks() -> void:
 	assert_false(p.buy(cone), "no se compra dos veces")
 	var kernel: Cosmetics.Item = Cosmetics.find("hat_kernel")
 	assert_false(p.equip(kernel), "bloqueado hasta vencer al jefe")
-	p.apply_run(_run({&"cleared": true, &"stage": 2, &"boss": true}), DAY, "k")
+	p.apply_run(_run({&"cleared": true, &"stage": 3, &"boss": true, &"stage_title": "NEON_SIGIL.EXE"}), DAY, "k")
+	assert_false(p.equip(kernel), "vencer a GEMINI no desbloquea lo de KERNEL")
+	assert_true(p.equip(Cosmetics.find("hat_gemini")), "pero sí lo de GEMINI")
+	p.apply_run(_run({&"cleared": true, &"stage": 2, &"boss": true, &"stage_title": "BLACK_SIGNAL.DLL"}), DAY, "k")
 	assert_true(p.equip(kernel), "vencer a KERNEL lo desbloquea")
 	assert_eq(p.equipped_item(Cosmetics.Slot.SKIN).id, Cosmetics.DEFAULTS[Cosmetics.Slot.SKIN], "skin por defecto")
 

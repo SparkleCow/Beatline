@@ -15,8 +15,10 @@ signal goal_progress_changed(progress: float)
 signal debug_stats_changed(stats: Dictionary)
 ## Cambió la velocidad del mundo (acelerón). `multiplier` = 1 a velocidad base.
 signal speed_changed(multiplier: float)
-## El nivel tiene jefe (true) o no; se emite al empezar cada partida.
-signal boss_enabled(on: bool)
+## El nivel tiene jefe (true) o no, y su nombre; se emite al empezar cada partida.
+signal boss_enabled(on: bool, title: String)
+## Estado del ESPEJO (controles invertidos): MirrorState.
+signal mirror_changed(mirror_state: int)
 ## Vida del jefe 0..1 durante su fase.
 signal boss_hp_changed(hp: float)
 ## Resumen de la partida terminada (para misiones, gemas y récords; ver PlayerProgress):
@@ -26,6 +28,8 @@ signal debug_toggled
 
 enum State { MENU, PLAYING, DEAD }
 enum EndReason { CRASH, FALL, CLEARED }
+## OFF = normal, WARNING = empieza en menos de un compás, ON = izquierda y derecha invertidas.
+enum MirrorState { OFF, WARNING, ON }
 
 const DEBUG_REFRESH_USEC: int = 100_000
 const MSEC_PER_SEC: float = 1000.0
@@ -67,6 +71,7 @@ var _jumps: int = 0
 var _lane_changes: int = 0
 var _ramps: int = 0
 var _last_song_time: float = 0.0
+var _mirror_state: int = MirrorState.OFF
 ## Pista .ogg activa (null = música procedural).
 var _track: TrackLibrary.Track = null
 var _bpm: float = 120.0
@@ -165,11 +170,13 @@ func start_run() -> void:
 	_ramps = 0
 	_last_song_time = 0.0
 	_last_multiplier = 1.0
+	_set_mirror(MirrorState.OFF)
 	var theme: Dictionary = LevelTheme.theme_for(seed_value)
-	var palette: Array[Color] = LevelTheme.palette_of(theme)
+	var boss_colors: Array[Color] = LevelTheme.boss_colors_of(theme)
 	var boss_start: float = difficulty_config.boss_start_beat() if goal_beats > 0 else -1.0
-	_boss.setup(_bpm, boss_start, float(goal_beats), palette[0], palette[1 % palette.size()])
-	boss_enabled.emit(_boss.enabled())
+	_boss.setup(_bpm, boss_start, float(goal_beats), boss_colors[0], boss_colors[1],
+			difficulty_config.boss_style as Boss.Style)
+	boss_enabled.emit(_boss.enabled(), difficulty_config.boss_name)
 	score_changed.emit(score)
 	gems_changed.emit(gems)
 	if goal_beats > 0:
@@ -219,12 +226,13 @@ func _connect_signals() -> void:
 	else:
 		_player.ground_query = _spawner.ground_height_at
 	_clock.tick.connect(_boss.on_tick)
+	_player.moved.connect(_boss.on_player_moved)
 	_boss.hp_changed.connect(boss_hp_changed.emit)
 	_track_node.open_edge_query = _is_span_open
 	_spawner.player_hit.connect(_on_player_hit)
 	_spawner.ramp_hit.connect(_player.launch_from_ramp)
 	_spawner.gem_collected.connect(_on_gem_collected)
-	_input.lane_change_requested.connect(_player.request_lane_change)
+	_input.lane_change_requested.connect(_on_lane_change_requested)
 	_input.jump_requested.connect(_on_jump_requested)
 	_input.jump_released.connect(_player.request_jump_release)
 	# Efectos de sonido.
@@ -238,6 +246,19 @@ func _connect_signals() -> void:
 	_player.jumped.connect(func() -> void: _jumps += 1)
 	_player.lane_changed.connect(func(_lane: int) -> void: _lane_changes += 1)
 	_player.launched.connect(func() -> void: _ramps += 1)
+
+
+## En un tramo ESPEJO, izquierda y derecha se invierten.
+func _on_lane_change_requested(direction: int) -> void:
+	_player.request_lane_change(-direction if _mirror_state == MirrorState.ON else direction)
+
+
+func _set_mirror(new_state: int) -> void:
+	if new_state == _mirror_state:
+		return
+	_mirror_state = new_state
+	RenderingServer.global_shader_parameter_set(&"mirror_mix", 1.0 if new_state == MirrorState.ON else 0.0)
+	mirror_changed.emit(new_state)
 
 
 func _on_jump_requested() -> void:
@@ -279,6 +300,13 @@ func _on_tick(song_time: float) -> void:
 		_last_multiplier = multiplier
 		speed_changed.emit(multiplier)
 	var beat_value: float = RhythmClock.beat_at(song_time, _bpm)
+	var pattern: LevelPattern = _spawner.pattern
+	if pattern.in_mirror_span(beat_value):
+		_set_mirror(MirrorState.ON)
+	elif pattern.in_mirror_span(beat_value + float(music_config.beats_per_bar)):
+		_set_mirror(MirrorState.WARNING)
+	else:
+		_set_mirror(MirrorState.OFF)
 	# El borde solo se abre donde ya no se ven rieles (con margen).
 	_player.edges_open = _spawner.pattern.is_edge_open(beat_value)
 	if goal_beats > 0:
@@ -307,6 +335,7 @@ func _end_run(reason: EndReason) -> void:
 	_clock.stop()
 	_stop_music()
 	_fx.calm()
+	_set_mirror(MirrorState.OFF)
 	match reason:
 		EndReason.CRASH:
 			_player.set_dead()

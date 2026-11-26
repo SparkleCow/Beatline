@@ -36,7 +36,12 @@ const END_COLORS: Array[Color] = [NeonPalette.PINK, NeonPalette.ORANGE, NeonPale
 ## Barra de vida del jefe, debajo de la barra de meta.
 const BOSS_TOP: float = 380.0
 const BOSS_BAR_HEIGHT: float = 30.0
-const BOSS_TITLE: String = "☠ KERNEL.EXE"
+const BOSS_PREFIX: String = "☠ "
+const MIRROR_WARNING_TEXT: String = "⇄ ESPEJO EN 1 COMPÁS"
+const MIRROR_ON_TEXT: String = "⇄ ESPEJO ⇄"
+const MIRROR_SIZE: int = 54
+const MIRROR_TOP: float = 470.0
+const MIRROR_COLOR: Color = Color(0.75, 0.4, 1.0)
 const BOSS_TITLE_SIZE: int = 34
 const BOSS_COLOR: Color = Color(1.0, 0.05, 0.12)
 ## Aviso de acelerón: aparece y se apaga en este tiempo (cosmético, usa delta).
@@ -63,6 +68,8 @@ var _boss_bar: ProgressBar
 var _boss_on: bool = false
 var _speed_label: Label
 var _speed_flash: float = 0.0
+var _boss_title: Label
+var _mirror_label: Label
 
 @onready var _debug: DebugOverlay = $DebugOverlay
 
@@ -72,6 +79,7 @@ func _ready() -> void:
 	_build_goal_bar()
 	_build_boss_bar()
 	_build_speed_label()
+	_build_mirror_label()
 	_build_gif()
 	_build_dialog()
 	set_in_game(false)
@@ -84,6 +92,7 @@ func set_in_game(in_game: bool) -> void:
 	_goal_bar.visible = in_game and _goal_enabled
 	_boss_box.visible = false
 	_speed_label.visible = false
+	_mirror_label.visible = false
 	_dialog.visible = false
 
 
@@ -104,8 +113,9 @@ func on_run_started(_seed_value: int, _bpm: float) -> void:
 
 
 ## El nivel tiene jefe: la barra aparece cuando empieza su fase (primer hp_changed).
-func on_boss_enabled(on: bool) -> void:
+func on_boss_enabled(on: bool, title: String) -> void:
 	_boss_on = on
+	_boss_title.text = BOSS_PREFIX + title
 	_boss_box.visible = false
 
 
@@ -247,7 +257,8 @@ func _build_boss_bar() -> void:
 	_boss_box.offset_right = -MARGIN
 	_boss_box.offset_top = BOSS_TOP
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_boss_box.add_child(NeonTheme.title_label(BOSS_TITLE, BOSS_TITLE_SIZE, BOSS_COLOR, Color.BLACK, 6))
+	_boss_title = NeonTheme.title_label("", BOSS_TITLE_SIZE, BOSS_COLOR, Color.BLACK, 6)
+	_boss_box.add_child(_boss_title)
 	_boss_bar = ProgressBar.new()
 	_boss_bar.custom_minimum_size.y = BOSS_BAR_HEIGHT
 	_boss_bar.min_value = 0.0
@@ -265,6 +276,21 @@ func _build_boss_bar() -> void:
 	_boss_box.add_child(_boss_bar)
 	_boss_box.visible = false
 	add_child(_boss_box)
+
+
+## Aviso del ESPEJO: parpadea antes de empezar y queda fijo mientras dura.
+func on_mirror_changed(mirror_state: int) -> void:
+	_mirror_label.visible = mirror_state != GameManager.MirrorState.OFF and _top_bar.visible
+	_mirror_label.text = MIRROR_ON_TEXT if mirror_state == GameManager.MirrorState.ON else MIRROR_WARNING_TEXT
+
+
+func _build_mirror_label() -> void:
+	_mirror_label = NeonTheme.title_label("", MIRROR_SIZE, MIRROR_COLOR, Color.BLACK, 10)
+	_mirror_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_mirror_label.offset_top = MIRROR_TOP
+	_mirror_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mirror_label.visible = false
+	add_child(_mirror_label)
 
 
 func _build_speed_label() -> void:

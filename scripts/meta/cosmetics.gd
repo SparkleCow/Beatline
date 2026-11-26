@@ -9,8 +9,15 @@ enum Slot { HAT, SKIN, TRAIL }
 ## Condiciones de desbloqueo (además de pagar `price`).
 const UNLOCK_NONE: String = ""
 const UNLOCK_STREAK_7: String = "streak7"
-const UNLOCK_BOSS: String = "boss"
+## "boss:<título del nivel>": vencer al jefe de ese nivel.
+const UNLOCK_BOSS_PREFIX: String = "boss:"
+const UNLOCK_BOSS: String = "boss:BLACK_SIGNAL.DLL"
+const UNLOCK_BOSS_GEMINI: String = "boss:NEON_SIGIL.EXE"
+const UNLOCK_BOSS_OUROBOROS: String = "boss:CHROME_HEART.SYS"
+const UNLOCK_BOSS_EYE: String = "boss:VOID_CATHEDRAL.DLL"
 const UNLOCK_MISSIONS_10: String = "missions10"
+const UNLOCK_MISSIONS_30: String = "missions30"
+const UNLOCK_STREAK_14: String = "streak14"
 const UNLOCK_ALL_STAGES: String = "all_stages"
 
 ## Lo que cada jugador tiene desde el principio (uno por ranura).
@@ -67,6 +74,18 @@ static func items() -> Array[Item]:
 	_add("hat_crown", "Corona", Slot.HAT, 400, UNLOCK_NONE, gold, pink)
 	_add("hat_flame_crown", "Corona de fuego", Slot.HAT, 0, UNLOCK_STREAK_7, NeonPalette.ORANGE, red)
 	_add("hat_kernel", "Cuernos de KERNEL", Slot.HAT, 0, UNLOCK_BOSS, red, lime)
+	_add("hat_sprout", "Brotecito", Slot.HAT, 70, UNLOCK_NONE, lime, pink)
+	_add("hat_beanie", "Gorro de lana", Slot.HAT, 90, UNLOCK_NONE, NeonPalette.PURPLE, cyan)
+	_add("hat_chef", "Gorro de chef", Slot.HAT, 130, UNLOCK_NONE, Color.WHITE, cyan)
+	_add("hat_propeller", "Gorra con hélice", Slot.HAT, 140, UNLOCK_NONE, cyan, gold)
+	_add("hat_cat", "Orejas de gato", Slot.HAT, 160, UNLOCK_NONE, pink, Color.WHITE)
+	_add("hat_tophat", "Chistera", Slot.HAT, 220, UNLOCK_NONE, NeonPalette.PURPLE, pink)
+	_add("hat_viking", "Casco vikingo", Slot.HAT, 260, UNLOCK_NONE, cyan, gold)
+	_add("hat_sombrero", "Sombrero de mariachi", Slot.HAT, 280, UNLOCK_NONE, gold, pink)
+	_add("hat_astro", "Casco de astronauta", Slot.HAT, 0, UNLOCK_MISSIONS_30, Color(0.7, 0.9, 1.0), Color.WHITE)
+	_add("hat_gemini", "Halos de GEMINI", Slot.HAT, 0, UNLOCK_BOSS_GEMINI, Color(0.6, 0.15, 1.0), Color(0.3, 1.0, 0.85))
+	_add("hat_ouroboros", "Corona serpiente", Slot.HAT, 0, UNLOCK_BOSS_OUROBOROS, Color(1.0, 0.3, 0.75), Color(0.7, 1.0, 1.0))
+	_add("hat_ufo", "Platillo del VACÍO", Slot.HAT, 0, UNLOCK_BOSS_EYE, Color.WHITE, Color(0.2, 0.9, 1.0))
 	# Skins: color de las aristas del cubo.
 	_add("skin_white", "Blanco", Slot.SKIN, 0, UNLOCK_NONE, Color.WHITE, Color.WHITE)
 	_add("skin_pink", "Rosa neón", Slot.SKIN, 50, UNLOCK_NONE, pink, pink)
@@ -75,6 +94,13 @@ static func items() -> Array[Item]:
 	_add("skin_gold", "Oro", Slot.SKIN, 500, UNLOCK_NONE, gold, gold)
 	_add("skin_holo", "Holograma", Slot.SKIN, 0, UNLOCK_MISSIONS_10, Color(0.7, 0.6, 1.0), cyan)
 	_add("skin_void", "Vacío", Slot.SKIN, 0, UNLOCK_ALL_STAGES, Color(0.25, 0.0, 0.4), red)
+	_add("skin_red", "Rojo sangre", Slot.SKIN, 80, UNLOCK_NONE, red, red)
+	_add("skin_violet", "Violeta", Slot.SKIN, 90, UNLOCK_NONE, NeonPalette.PURPLE, NeonPalette.PURPLE)
+	_add("skin_ice", "Hielo", Slot.SKIN, 120, UNLOCK_NONE, Color(0.6, 0.9, 1.0), Color.WHITE)
+	_add("skin_shadow", "Sombra", Slot.SKIN, 250, UNLOCK_NONE, Color(0.15, 0.15, 0.2), Color.WHITE)
+	_add("skin_chrome", "Cromo", Slot.SKIN, 600, UNLOCK_NONE, Color(1.0, 0.85, 0.95), Color.WHITE)
+	_add("skin_sigil", "Runa", Slot.SKIN, 0, UNLOCK_BOSS_GEMINI, Color(0.3, 1.0, 0.85), Color(0.6, 0.15, 1.0))
+	_add("skin_streak", "Brasa", Slot.SKIN, 0, UNLOCK_STREAK_14, NeonPalette.ORANGE, red)
 	# Estelas.
 	_add("trail_cyan", "Cian", Slot.TRAIL, 0, UNLOCK_NONE, cyan, cyan)
 	_add("trail_pink", "Rosa", Slot.TRAIL, 40, UNLOCK_NONE, pink, pink)
@@ -82,6 +108,11 @@ static func items() -> Array[Item]:
 	_add("trail_white", "Blanca", Slot.TRAIL, 80, UNLOCK_NONE, Color.WHITE, Color.WHITE)
 	_add("trail_fire", "Fuego", Slot.TRAIL, 150, UNLOCK_NONE, NeonPalette.ORANGE, red)
 	_add("trail_gold", "Oro", Slot.TRAIL, 300, UNLOCK_NONE, gold, gold)
+	_add("trail_violet", "Violeta", Slot.TRAIL, 60, UNLOCK_NONE, NeonPalette.PURPLE, NeonPalette.PURPLE)
+	_add("trail_red", "Roja", Slot.TRAIL, 60, UNLOCK_NONE, red, red)
+	_add("trail_ice", "Hielo", Slot.TRAIL, 120, UNLOCK_NONE, Color(0.6, 0.9, 1.0), Color.WHITE)
+	_add("trail_ouroboros", "Escamas", Slot.TRAIL, 0, UNLOCK_BOSS_OUROBOROS, Color(1.0, 0.3, 0.75), lime)
+	_add("trail_void", "Vacío", Slot.TRAIL, 0, UNLOCK_BOSS_EYE, Color(0.9, 1.0, 1.0), Color(0.2, 0.9, 1.0))
 	return _items
 
 
@@ -102,13 +133,21 @@ static func find(id: String) -> Item:
 
 ## Texto de la condición de desbloqueo para el armario.
 static func unlock_text(unlock: String) -> String:
+	if unlock.begins_with(UNLOCK_BOSS_PREFIX):
+		var title: String = unlock.trim_prefix(UNLOCK_BOSS_PREFIX)
+		for stage: LevelCatalog.Stage in LevelCatalog.stages():
+			if stage.title == title:
+				return "vence a " + stage.difficulty.boss_name.get_basename()
+		return "vence a un jefe"
 	match unlock:
 		UNLOCK_STREAK_7:
 			return "racha de 7 días"
-		UNLOCK_BOSS:
-			return "vence a KERNEL"
+		UNLOCK_STREAK_14:
+			return "racha de 14 días"
 		UNLOCK_MISSIONS_10:
 			return "10 misiones"
+		UNLOCK_MISSIONS_30:
+			return "30 misiones"
 		UNLOCK_ALL_STAGES:
 			return "supera todos los niveles"
 	return ""

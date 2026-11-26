@@ -31,6 +31,10 @@ func _init() -> void:
 	_save(_strip(GIF_SIDE, GIF_FRAMES, _draw_eye_small_frame), OUT_DIR.path_join("menu_gif_1.png"))
 	_save(_strip(GIF_SIDE, GIF_FRAMES, _draw_globe_frame), OUT_DIR.path_join("menu_gif_2.png"))
 	_save(_strip(GIF_SIDE, GIF_FRAMES, _draw_sparkle_frame), OUT_DIR.path_join("menu_gif_3.png"))
+	# Capas de los niveles 4–6 (al final, para no cambiar las anteriores: misma semilla).
+	_save(_monoliths(384), SKY_DIR.path_join("monoliths.png"))
+	_save(_spires(384), SKY_DIR.path_join("spires.png"))
+	_save(_servers(384), SKY_DIR.path_join("servers.png"))
 	print("Arte generado en ", OUT_DIR)
 	quit()
 
@@ -204,6 +208,109 @@ func _crystals(height: int) -> Image:
 		_line(img, apex, right, 2, 1.0, 1.5)
 		_line(img, apex, mid, 2, 0.55, 1.0)
 		_rect(img, int(apex.x) - 1, int(apex.y) - 1, 3, 3, 1, 1.0)
+	return img
+
+
+## Monolitos: obeliscos con runas neón (círculos, triángulos, barras) y una luz en la punta.
+func _monoliths(height: int) -> Image:
+	var img: Image = _layer(height)
+	var x: int = 10
+	while x < LAYER_WIDTH:
+		var w: int = _rng.randi_range(26, 58)
+		var h: float = float(height) * _rng.randf_range(0.35, 0.95)
+		var top: float = float(height) - h
+		var taper: float = float(w) * 0.18
+		for y: int in range(int(top), height):
+			var t: float = (float(y) - top) / h
+			var inset: float = taper * (1.0 - t)
+			for px: int in range(int(float(x) + inset), int(float(x + w) - inset)):
+				_put(img, px, y, 0, 1.0)
+		# Punta piramidal.
+		var cx: float = float(x) + float(w) * 0.5
+		_line(img, Vector2(float(x) + taper, top), Vector2(cx, top - 14.0), 0, 1.0, 2.0)
+		_line(img, Vector2(float(x + w) - taper, top), Vector2(cx, top - 14.0), 0, 1.0, 2.0)
+		_rect(img, int(cx) - 1, int(top) - 16, 3, 3, 1, 1.0)
+		# Runas apiladas.
+		var y0: float = top + 20.0
+		while y0 < float(height) - 24.0:
+			var r: float = float(w) * 0.22
+			match _rng.randi_range(0, 3):
+				0:
+					for k: int in 16:
+						var a0: float = float(k) / 16.0 * TAU
+						var a1: float = float(k + 1) / 16.0 * TAU
+						_line(img, Vector2(cx + cos(a0) * r, y0 + sin(a0) * r), Vector2(cx + cos(a1) * r, y0 + sin(a1) * r), 2, 1.0)
+				1:
+					_line(img, Vector2(cx, y0 - r), Vector2(cx - r, y0 + r), 2, 1.0)
+					_line(img, Vector2(cx, y0 - r), Vector2(cx + r, y0 + r), 2, 1.0)
+					_line(img, Vector2(cx - r, y0 + r), Vector2(cx + r, y0 + r), 2, 1.0)
+				2:
+					_line(img, Vector2(cx, y0 - r), Vector2(cx, y0 + r), 2, 1.0, 2.0)
+					_line(img, Vector2(cx - r, y0), Vector2(cx + r, y0), 2, 1.0)
+				_:
+					_line(img, Vector2(cx - r, y0 - r), Vector2(cx + r, y0 + r), 2, 1.0)
+					_line(img, Vector2(cx + r, y0 - r), Vector2(cx - r, y0 + r), 2, 1.0)
+			y0 += r * 2.0 + 12.0
+		x += w + _rng.randi_range(30, 90)
+	return img
+
+
+## Agujas futuristas: torres afiladas con anillos neón y bandas de ventanas.
+func _spires(height: int) -> Image:
+	var img: Image = _layer(height)
+	var x: int = 0
+	while x < LAYER_WIDTH:
+		var w: int = _rng.randi_range(22, 60)
+		var h: float = float(height) * _rng.randf_range(0.3, 0.98)
+		var top: float = float(height) - h
+		var cx: float = float(x) + float(w) * 0.5
+		for y: int in range(int(top), height):
+			var t: float = (float(y) - top) / h
+			var half: float = lerpf(1.5, float(w) * 0.5, sqrt(t))
+			for px: int in range(int(cx - half), int(cx + half)):
+				_put(img, px, y, 0, 1.0)
+			if y % 9 == 0 and t > 0.15 and _rng.randf() < 0.7:
+				_rect(img, int(cx - half) + 2, y, maxi(1, int(half * 2.0) - 4), 2, 1, 0.8)
+		# Anillos (elipses aplanadas).
+		for k: int in _rng.randi_range(1, 3):
+			var ry: float = top + h * _rng.randf_range(0.15, 0.6)
+			var rx: float = float(w) * 0.9
+			for s: int in 24:
+				var a0: float = float(s) / 24.0 * TAU
+				var a1: float = float(s + 1) / 24.0 * TAU
+				_line(img, Vector2(cx + cos(a0) * rx, ry + sin(a0) * 3.0), Vector2(cx + cos(a1) * rx, ry + sin(a1) * 3.0), 2, 1.0, 1.5)
+		_rect(img, int(cx), int(top) - 18, 1, 18, 0, 1.0)
+		_rect(img, int(cx) - 1, int(top) - 20, 3, 3, 1, 1.0)
+		x += w + _rng.randi_range(4, 40)
+	return img
+
+
+## Torres de servidores: bloques con LEDs en grilla y cables colgando.
+func _servers(height: int) -> Image:
+	var img: Image = _layer(height)
+	var x: int = 0
+	var tops: Array[Vector2] = []
+	while x < LAYER_WIDTH:
+		var w: int = _rng.randi_range(40, 90)
+		var h: int = int(float(height) * _rng.randf_range(0.3, 0.85))
+		var top: int = height - h
+		_rect(img, x, top, w, h, 0, 1.0)
+		for y: int in range(top + 6, height - 4, 10):
+			_rect(img, x + 2, y + 7, w - 4, 1, 2, 0.35)
+			for lx: int in range(x + 6, x + w - 6, 6):
+				if _rng.randf() < 0.35:
+					_rect(img, lx, y + 2, 2, 2, 1, _rng.randf_range(0.6, 1.0))
+		tops.append(Vector2(float(x) + float(w) * 0.5, float(top)))
+		x += w + _rng.randi_range(8, 34)
+	for i: int in tops.size() - 1:
+		var a: Vector2 = tops[i]
+		var b: Vector2 = tops[i + 1]
+		var prev: Vector2 = a
+		for s: int in range(1, 17):
+			var t: float = float(s) / 16.0
+			var p := Vector2(lerpf(a.x, b.x, t), lerpf(a.y, b.y, t) + 26.0 * sin(t * PI))
+			_line(img, prev, p, 2, 0.8)
+			prev = p
 	return img
 
 

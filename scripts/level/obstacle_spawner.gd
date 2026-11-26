@@ -38,6 +38,12 @@ const ABYSS_END_MARGIN_BEATS: float = 0.5
 const PAD_LENGTH: float = 1.4
 const PAD_HEIGHT: float = 0.04
 const PAD_COLOR: Color = Color(1.0, 0.55, 0.1)
+## Prensas: altura a la que sube el pistón y ventana (en beats, a cada lado del tiempo bajo)
+## en la que está abajo. La ventana cubre de sobra el cruce con el jugador.
+const CRUSHER_LIFT: float = 2.6
+const CRUSHER_DOWN_HALF_BEATS: float = 0.2
+const CRUSHER_RISE_BEATS: float = 0.12
+const CRUSHER_COLOR: Color = Color(1.0, 0.4, 0.05)
 const GEM_COLOR: Color = Color(1.0, 0.9, 0.2)
 
 var pattern: LevelPattern
@@ -82,6 +88,7 @@ var _pad_mesh: BoxMesh
 var _pad_material: ShaderMaterial
 var _abyss_mesh: BoxMesh
 var _abyss_size: Vector3 = Vector3.ONE
+var _crusher_material: ShaderMaterial
 
 
 func setup(game: GameConfig, difficulty: DifficultyConfig, level_seed: int, bpm: float) -> void:
@@ -172,10 +179,13 @@ func on_tick(song_time: float) -> void:
 				obstacle.position.x = _mover_x(obstacle, song_time)
 			Obstacle.KIND_GEM:
 				obstacle.rotation.y = song_time * GEM_SPIN_SPEED
+			LevelPattern.Kind.CRUSHER, LevelPattern.Kind.CRUSHER_OPEN:
+				obstacle.position.y = obstacle.size.y * 0.5 + CRUSHER_LIFT * crusher_lift(
+						(song_time - obstacle.hit_time) / _seconds_per_beat, obstacle.kind == LevelPattern.Kind.CRUSHER_OPEN)
 		if _hit_emitted or not _overlaps_player(obstacle):
 			continue
 		match obstacle.kind:
-			LevelPattern.Kind.GAP, LevelPattern.Kind.LONG_GAP, Obstacle.KIND_PAD:
+			LevelPattern.Kind.GAP, LevelPattern.Kind.LONG_GAP, Obstacle.KIND_PAD, LevelPattern.Kind.CRUSHER_OPEN:
 				pass  # Huecos (el jugador cae, ver ground_height_at) y marcas: no chocan.
 			LevelPattern.Kind.RAMP:
 				if not obstacle.triggered:
@@ -261,10 +271,21 @@ func _spawn_kind(kind: int, lane: int, row: LevelPattern.Row, color_index: int) 
 		LevelPattern.Kind.RAMP:
 			var ramp: Obstacle = _place(lane, kind, row.time, _game.ramp_size, _ramp_mesh, _ramp_material)
 			ramp.rotation.y = PI * 0.5  # La cuña sube en el sentido de la marcha.
+		LevelPattern.Kind.CRUSHER, LevelPattern.Kind.CRUSHER_OPEN:
+			_place(lane, kind, row.time, _game.wall_size, _wall_mesh, _crusher_material)
 		LevelPattern.Kind.MOVER:
 			var mover: Obstacle = _place(lane, kind, row.time, _game.wall_size, _wall_mesh,
 					_mover_materials[color_index])
 			mover.from_x = _game.lane_x(_mover_partner_lane(lane, row.lanes))
+
+
+## Altura relativa (0 = abajo, 1 = arriba) de una prensa a `beats_from_hit` beats de su llegada.
+## Las sólidas están abajo en cada beat entero respecto a su llegada; las señuelo, en los medios
+## beats (así llegan arriba). Bombean al ritmo: hay que leer en qué tiempo bajan.
+static func crusher_lift(beats_from_hit: float, open: bool) -> float:
+	var x: float = fposmod(beats_from_hit + (0.5 if open else 0.0), 1.0)
+	var d: float = minf(x, 1.0 - x)  # Distancia al centro del tiempo "abajo".
+	return smoothstep(CRUSHER_DOWN_HALF_BEATS, CRUSHER_DOWN_HALF_BEATS + CRUSHER_RISE_BEATS, d)
 
 
 ## Abismo a lo ancho de la pista bajo el vuelo de rampa (salto largo): paneles seguidos
@@ -403,6 +424,7 @@ func _build_shared_resources() -> void:
 	_pad_mesh.size = Vector3(_game.lane_width * _game.lane_count, PAD_HEIGHT, PAD_LENGTH)
 	_pad_material = NeonPalette.edges_material(PAD_COLOR, _pad_mesh.size, true)
 	_abyss_size = Vector3(_game.lane_width * _game.lane_count, _game.gap_panel_height, _game.gap_long_length)
+	_crusher_material = NeonPalette.edges_material(CRUSHER_COLOR, _game.wall_size, true)
 	_abyss_mesh = BoxMesh.new()
 	_abyss_mesh.size = _abyss_size
 

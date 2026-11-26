@@ -117,6 +117,31 @@ def rain(rng, n):
         out[i] = y * 0.6 + drop * 0.12
     return out
 
+def acid(midi, length, accent):
+    """Bajo ácido: sierra por un filtro resonante con barrido de envolvente (estilo 303)."""
+    n = int(length * SR); out = array('f', bytes(4 * n)); f = hz(midi)
+    low = band = 0.0; q = 0.18 if accent else 0.3
+    for i in range(n):
+        t = i / SR
+        cutoff = 180 + (3600 if accent else 1800) * math.exp(-t * (9 if accent else 14))
+        c = 2 * math.sin(math.pi * min(cutoff, 8000) / SR)
+        low += c * band; band += c * (saw(f * t) - low - q * band)
+        out[i] = math.tanh(low * 1.6) * min(1.0, i / 40) * min(1.0, (n - i) / 200) * 0.32
+    return out
+
+def acid_soft(midi, length): return acid(midi, length, False)
+def acid_hard(midi, length): return acid(midi, length, True)
+
+def supersaw(midi, length):
+    """Lead brillante: siete sierras desafinadas (trance / Y2K)."""
+    n = int(length * SR); out = array('f', bytes(4 * n)); f = hz(midi)
+    det = (-0.018, -0.011, -0.005, 0.0, 0.005, 0.011, 0.018)
+    for i in range(n):
+        t = i / SR
+        v = sum(saw(f * (1 + d) * t + k * 0.13) for k, d in enumerate(det)) / 7
+        out[i] = v * min(1.0, i / 200) * min(1.0, (n - i) / 900) * 0.16
+    return out
+
 def put(buf, off, src, gain=1.0):
     n = min(len(src), len(buf) - off)
     if n <= 0: return
@@ -192,6 +217,16 @@ def compose(path, bpm, root, prog, bass_steps, lead_line, seed, scale=None, styl
             for k, stp in enumerate((0, 3, 6, 10, 12, 14)):
                 bl = note(bell, pat[k % 4], 0.9)
                 put(L, at(bar, stp), bl, 0.9 if k % 2 else 0.5); put(R, at(bar, stp), bl, 0.5 if k % 2 else 0.9)
+        if sty.get('acid') and sec >= 1 and not brk:
+            line = [0, 0, 12, 0, 3, 0, 7, 10, 0, 12, 0, 5, 0, 3, 15, 0]
+            for st in range(16):
+                if rng.random() < 0.18: continue
+                a = note(acid_soft if st % 4 else acid_hard, chord[0] - 12 + line[st], 0.11)
+                put(L, at(bar, st), a, 0.8); put(R, at(bar, st), a, 0.8)
+        if sty.get('supersaw') and sec >= 2:
+            for st, dg, ln in lead_line[bar % len(lead_line)]:
+                ss = note(supersaw, deg(root, dg) + 24, ln * step_s)
+                put(L, at(bar, st), ss, 0.9); put(R, at(bar, st), ss, 0.9)
         if sty.get('static') and bar % 4 == 3:
             sb = static(rng, 0.35)
             put(L, at(bar, 12), sb); put(R, at(bar, 13), sb)
@@ -252,3 +287,18 @@ if want('black_signal_150bpm'):  # Nivel 3: EBM agresivo, frigio, galope y está
     compose(out + '/black_signal_150bpm.wav', 150, 41, [0, 1, 0, 6], GALLOP,
             [[(0, 1, 4), (4, 0, 4), (8, 1, 8)], [(0, 4, 12), (12, 1, 4)], [(0, 3, 8), (8, 1, 8)], [(0, 6, 8), (8, 4, 4), (12, 1, 4)]], 13,
             scale=PHRYGIAN, style={'static': True, 'ghost_kicks': True, 'drive': 2.4, 'arp_oct': 12})
+
+# --- Niveles hardcore 4–6 ---
+HARMONIC = [0, 2, 3, 5, 7, 8, 11]
+if want('neon_sigil_142bpm'):  # Nivel 4: coldwave, menor armónica, coro y estática.
+    compose(out + '/neon_sigil_142bpm.wav', 142, 43, [0, 5, 4, 0], EIGHTHS,
+            [[(0, 4, 8), (8, 6, 8)], [(0, 7, 12), (12, 6, 4)], [(0, 4, 4), (4, 2, 4), (8, 1, 8)], [(0, 6, 16)]], 14,
+            scale=HARMONIC, style={'choir': True, 'static': True, 'arp_oct': 24, 'drive': 1.7})
+if want('chrome_heart_156bpm'):  # Nivel 5: brillante y agresiva, supersaw y campanas.
+    compose(out + '/chrome_heart_156bpm.wav', 156, 42, [0, 3, 5, 4], SYNC,
+            [[(0, 9, 4), (4, 11, 4), (8, 12, 8)], [(0, 11, 6), (6, 9, 10)], [(0, 7, 8), (8, 9, 8)], [(0, 12, 4), (4, 11, 4), (8, 9, 8)]], 15,
+            scale=DORIAN, style={'supersaw': True, 'bells': True, 'ghost_kicks': True, 'arp_oct': 36, 'drive': 1.8})
+if want('void_cathedral_170bpm'):  # Nivel 6: lo más oscuro, ácido, galope, estática y coro.
+    compose(out + '/void_cathedral_170bpm.wav', 170, 40, [0, 1, 6, 0], GALLOP,
+            [[(0, 1, 8), (8, 0, 8)], [(0, 3, 4), (4, 1, 12)], [(0, 6, 8), (8, 4, 8)], [(0, 1, 16)]], 16,
+            scale=PHRYGIAN, style={'acid': True, 'static': True, 'choir': True, 'ghost_kicks': True, 'drive': 2.6, 'arp_oct': 12})

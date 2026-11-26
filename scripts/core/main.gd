@@ -33,6 +33,7 @@ func _ready() -> void:
 	_game.speed_changed.connect(_hud.on_speed_changed)
 	_game.boss_enabled.connect(_hud.on_boss_enabled)
 	_game.boss_hp_changed.connect(_hud.on_boss_hp_changed)
+	_game.mirror_changed.connect(_hud.on_mirror_changed)
 	_game.run_ended.connect(_on_run_ended)
 	_game.run_finished.connect(_on_run_finished)
 	_menu.cosmetics_changed.connect(_on_cosmetics_changed)
@@ -89,6 +90,7 @@ func _on_run_finished(summary: Dictionary) -> void:
 	var stage: LevelCatalog.Stage = LevelCatalog.stages()[_stage_index] if _stage_index >= 0 else null
 	summary[&"stage"] = _stage_index
 	summary[&"boss"] = stage != null and stage.has_boss()
+	summary[&"stage_title"] = stage.title if stage != null else ""
 	summary[&"is_today"] = stage == null and int(summary[&"seed"]) == DailySeed.current_seed()
 	summary[&"stages_cleared"] = _settings.cleared_stages.size()
 	var key: String = PlayerProgress.record_key(stage.title if stage != null else "", int(summary[&"seed"]))

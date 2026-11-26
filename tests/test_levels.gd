@@ -149,3 +149,62 @@ func test_long_ramp_jump_clears_the_abyss() -> void:
 	assert_true(air > abyss_end, "vuela %.2fs, el abismo termina a %.2fs" % [air, abyss_end])
 	spawner.free()
 	player.free()
+
+
+func test_crushers_pump_on_the_beat() -> void:
+	# Sólida: abajo justo al llegar; señuelo: arriba justo al llegar.
+	assert_almost(ObstacleSpawner.crusher_lift(0.0, false), 0.0, EPS, "prensa sólida abajo al llegar")
+	assert_almost(ObstacleSpawner.crusher_lift(0.0, true), 1.0, EPS, "señuelo arriba al llegar")
+	assert_almost(ObstacleSpawner.crusher_lift(-3.5, false), 1.0, EPS, "la sólida sube en los medios tiempos")
+	assert_almost(ObstacleSpawner.crusher_lift(-3.5, true), 0.0, EPS, "el señuelo baja en los medios tiempos")
+	# Todo el cruce con el jugador (±0.15 beat) queda dentro de la ventana.
+	for x: float in [-0.15, -0.05, 0.05, 0.15]:
+		assert_almost(ObstacleSpawner.crusher_lift(x, false), 0.0, EPS, "sólida abajo en %.2f" % x)
+		assert_true(ObstacleSpawner.crusher_lift(x, true) > 0.9, "señuelo arriba en %.2f" % x)
+
+
+func test_crushers_and_mirror_keep_the_level_possible() -> void:
+	var stage: LevelCatalog.Stage = LevelCatalog.stages()[3]
+	var p := LevelPattern.new(stage.seed_value, 142.0, _game, stage.difficulty)
+	p.generate_until(float(stage.goal_beats()))
+	assert_eq(p.validate_self(), "", "nivel con prensas posible")
+	var solid: int = 0
+	var decoys: int = 0
+	for row: LevelPattern.Row in p.rows:
+		for kind: int in row.lanes:
+			solid += 1 if kind == LevelPattern.Kind.CRUSHER else 0
+			decoys += 1 if kind == LevelPattern.Kind.CRUSHER_OPEN else 0
+	assert_true(solid > 0 and decoys > 0, "hay prensas sólidas (%d) y señuelo (%d)" % [solid, decoys])
+
+
+func test_mirror_spans_are_bars_and_do_not_change_the_rows() -> void:
+	var stage: LevelCatalog.Stage = LevelCatalog.stages()[4]
+	var with_mirror := LevelPattern.new(stage.seed_value, 156.0, _game, stage.difficulty)
+	var plain_difficulty: DifficultyConfig = stage.difficulty.duplicate() as DifficultyConfig
+	plain_difficulty.mirror_probability = 0.0
+	var without := LevelPattern.new(stage.seed_value, 156.0, _game, plain_difficulty)
+	with_mirror.generate_until(float(stage.goal_beats()))
+	without.generate_until(float(stage.goal_beats()))
+	assert_true(with_mirror.mirror_spans.size() > 0, "el nivel 5 tiene tramos ESPEJO")
+	assert_eq(without.mirror_spans.size(), 0, "sin probabilidad no hay espejo")
+	assert_eq(with_mirror.rows.size(), without.rows.size(), "el espejo no cambia los obstáculos")
+	for span: Vector2 in with_mirror.mirror_spans:
+		assert_true(span.x >= LevelPattern.MIRROR_MIN_BEAT, "no al principio")
+		assert_almost(fposmod(span.x, LevelPattern.MIRROR_SPAN_BEATS), 0.0, EPS, "empieza en compás")
+		assert_true(with_mirror.in_mirror_span(span.x + 1.0), "consulta dentro del tramo")
+
+
+func test_hardcore_stages_have_distinct_bosses() -> void:
+	var styles: Dictionary = {}
+	var names: Dictionary = {}
+	for stage: LevelCatalog.Stage in LevelCatalog.stages():
+		if stage.has_boss():
+			styles[stage.difficulty.boss_style] = true
+			names[stage.difficulty.boss_name] = true
+	assert_true(styles.size() >= 4, "al menos 4 jefes distintos")
+	assert_eq(names.size(), styles.size(), "cada jefe con su nombre")
+	for style: int in Boss.Style.values():
+		var boss := Boss.new()
+		boss.setup(150.0, 8.0, 40.0, Color.RED, Color.WHITE, style as Boss.Style)
+		assert_true(boss.get_child_count() >= 2, "el jefe %d se arma" % style)
+		boss.free()

@@ -73,6 +73,15 @@ extends Resource
 @export var ramp_over_abyss: bool = false
 ## Compás en que empieza la fase del jefe (-1 = sin jefe). Dura hasta la meta del nivel.
 @export var boss_start_bar: int = -1
+## Prensas: fracción de muros que son pistones que bajan al ritmo (bajos al llegar = muro).
+@export_range(0.0, 1.0) var crusher_probability: float = 0.0
+## Prensas señuelo en carriles libres: suben justo al llegar (se pasa por debajo).
+@export_range(0.0, 1.0) var crusher_decoy_probability: float = 0.0
+## Probabilidad por compás de un tramo ESPEJO (izquierda y derecha se invierten).
+@export_range(0.0, 1.0) var mirror_probability: float = 0.0
+## Jefe: estilo (Boss.Style) y nombre que muestra el HUD.
+@export var boss_style: int = 0
+@export var boss_name: String = "KERNEL.EXE"
 ## Durante el jefe: densidad de filas y fracción de muros móviles.
 @export_range(0.0, 1.0) var boss_density: float = 1.0
 @export_range(0.0, 1.0) var boss_mover_probability: float = 0.5

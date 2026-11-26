@@ -63,6 +63,71 @@ static func build(item: Cosmetics.Item, cube: Vector3) -> Node3D:
 				_prism(root, a if flame and i % 2 == 0 else c, Vector3(0.16 * s, h, 0.08 * s), pos).rotation.y = -ang + PI * 0.5
 				if not flame:
 					_sphere(root, a, 0.05 * s, Vector3(cos(ang) * 0.37 * s, 0.08 * s, sin(ang) * 0.37 * s), true)
+		"hat_sprout":
+			_cylinder(root, a, 0.03 * s, 0.03 * s, 0.28 * s, Vector3(0, 0.14 * s, 0))
+			for side: float in [-1.0, 1.0]:
+				var leaf: MeshInstance3D = _sphere(root, c, 0.12 * s, Vector3(side * 0.12 * s, 0.3 * s, 0))
+				leaf.scale = Vector3(1.4, 0.45, 0.8)
+				leaf.rotation.z = side * 0.5
+		"hat_beanie":
+			var dome: MeshInstance3D = _sphere(root, c, 0.42 * s, Vector3(0, 0.0, 0))
+			dome.scale = Vector3(1.0, 0.75, 1.0)
+			_cylinder(root, a, 0.44 * s, 0.44 * s, 0.12 * s, Vector3(0, 0.03 * s, 0))
+			_sphere(root, a, 0.11 * s, Vector3(0, 0.34 * s, 0), true)
+		"hat_chef":
+			_cylinder(root, c, 0.3 * s, 0.3 * s, 0.32 * s, Vector3(0, 0.16 * s, 0))
+			for i: int in 5:
+				var ang: float = float(i) * TAU / 5.0
+				_sphere(root, c, 0.17 * s, Vector3(cos(ang) * 0.18 * s, 0.4 * s, sin(ang) * 0.18 * s))
+			_cylinder(root, a, 0.305 * s, 0.305 * s, 0.05 * s, Vector3(0, 0.03 * s, 0))
+		"hat_propeller":
+			var cap: MeshInstance3D = _sphere(root, c, 0.4 * s, Vector3(0, 0.0, 0))
+			cap.scale = Vector3(1.0, 0.55, 1.0)
+			_cylinder(root, a, 0.025 * s, 0.025 * s, 0.18 * s, Vector3(0, 0.3 * s, 0))
+			for side: float in [-1.0, 1.0]:
+				var blade: MeshInstance3D = _box(root, a, Vector3(0.34, 0.03, 0.09) * s, Vector3(side * 0.17 * s, 0.39 * s, 0))
+				blade.rotation.x = side * 0.3
+		"hat_cat":
+			for side: float in [-1.0, 1.0]:
+				var ear: MeshInstance3D = _prism(root, c, Vector3(0.26, 0.3, 0.1) * s, Vector3(side * 0.27 * s, 0.15 * s, 0))
+				ear.rotation.z = -side * 0.2
+				var inner: MeshInstance3D = _prism(root, a, Vector3(0.13, 0.16, 0.11) * s, Vector3(side * 0.27 * s, 0.11 * s, -0.01 * s))
+				inner.rotation.z = -side * 0.2
+		"hat_tophat":
+			_cylinder(root, c, 0.5 * s, 0.5 * s, 0.04 * s, Vector3(0, 0.02 * s, 0))
+			_cylinder(root, c, 0.3 * s, 0.3 * s, 0.6 * s, Vector3(0, 0.32 * s, 0))
+			_cylinder(root, a, 0.305 * s, 0.305 * s, 0.08 * s, Vector3(0, 0.1 * s, 0))
+		"hat_viking":
+			var helm: MeshInstance3D = _sphere(root, c, 0.46 * s, Vector3(0, -0.02 * s, 0))
+			helm.scale = Vector3(1.0, 0.7, 1.0)
+			for side: float in [-1.0, 1.0]:
+				var horn: MeshInstance3D = _cone(root, a, 0.1 * s, 0.42 * s, Vector3(side * 0.48 * s, 0.22 * s, 0))
+				horn.rotation.z = -side * 1.0
+		"hat_sombrero":
+			_cylinder(root, c, 0.85 * s, 0.85 * s, 0.04 * s, Vector3(0, 0.02 * s, 0))
+			_cylinder(root, c, 0.22 * s, 0.32 * s, 0.4 * s, Vector3(0, 0.22 * s, 0))
+			_torus(root, a, 0.78 * s, 0.85 * s, Vector3(0, 0.05 * s, 0))
+		"hat_astro":
+			var glass: MeshInstance3D = _sphere(root, c, 0.72 * s, Vector3(0, -0.45 * s, 0))
+			glass.material_override = NeonPalette.edges_material(c, Vector3.ONE * 1.44 * s)
+			glass.material_override.set_shader_parameter(&"fill_strength", 0.06)
+			_cylinder(root, a, 0.025 * s, 0.025 * s, 0.3 * s, Vector3(0.3 * s, 0.38 * s, 0))
+			_sphere(root, a, 0.06 * s, Vector3(0.3 * s, 0.55 * s, 0), true)
+		"hat_gemini":
+			_torus(root, c, 0.22 * s, 0.28 * s, Vector3(-0.2 * s, 0.4 * s, 0))
+			_torus(root, a, 0.22 * s, 0.28 * s, Vector3(0.2 * s, 0.5 * s, 0))
+		"hat_ouroboros":
+			for i: int in 8:
+				var ang: float = float(i) * TAU / 8.0
+				var seg: MeshInstance3D = _sphere(root, c if i % 2 == 0 else a, (0.12 if i == 0 else 0.08) * s,
+						Vector3(cos(ang) * 0.36 * s, 0.1 * s + sin(ang * 2.0) * 0.04 * s, sin(ang) * 0.36 * s))
+				seg.scale = Vector3.ONE
+		"hat_ufo":
+			var saucer: MeshInstance3D = _sphere(root, c, 0.5 * s, Vector3(0, 0.45 * s, 0))
+			saucer.scale = Vector3(1.0, 0.22, 1.0)
+			var dome2: MeshInstance3D = _sphere(root, a, 0.2 * s, Vector3(0, 0.55 * s, 0), true)
+			dome2.scale = Vector3(1.0, 0.8, 1.0)
+			_cone(root, a, 0.3 * s, 0.4 * s, Vector3(0, 0.2 * s, 0)).material_override.set_shader_parameter(&"glow", 0.5)
 	return root
 
 
