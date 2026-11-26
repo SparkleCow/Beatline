@@ -5,11 +5,15 @@ extends MeshInstance3D
 
 ## Tipo extra (fuera de LevelPattern.Kind) para las gemas, que comparten pool.
 const KIND_GEM: int = 100
+## Marca de acelerón en el piso (decorativa, no choca).
+const KIND_PAD: int = 101
 
 var lane: int = 0
 var kind: int = LevelPattern.Kind.EMPTY
 ## Momento (s de canción) en que el centro del obstáculo cruza al jugador.
 var hit_time: float = 0.0
+## Distancia recorrida en `hit_time` (ver SpeedProfile): z = distancia_ahora - hit_dist.
+var hit_dist: float = 0.0
 var size: Vector3 = Vector3.ONE
 var active: bool = false
 ## Muro móvil: X de reposo final y X del carril vecino entre los que baila.

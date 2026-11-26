@@ -47,6 +47,13 @@ func stop() -> void:
 		_player.stop()
 
 
+## Al salir del árbol se suelta la reproducción y la pista (si no, quedan vivas al cerrar).
+func _exit_tree() -> void:
+	if _player != null and is_instance_valid(_player):
+		_player.stop()
+		_player.stream = null
+
+
 ## Segundos de pista ya mezclados, acumulando las vueltas del loop.
 func get_mixed_seconds() -> float:
 	if _player == null or not _player.playing:

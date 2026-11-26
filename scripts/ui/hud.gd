@@ -33,6 +33,17 @@ const END_TITLES: Array[String] = ["cubo.exe — error fatal", "cubo.exe — err
 const END_HEADLINES: Array[String] = ["✖ cubo.exe dejó de responder", "✖ cubo.exe se salió del mapa", "✦ NIVEL SUPERADO ✦"]
 const END_DETAILS: Array[String] = ["Causa: COLISIÓN", "Causa: CAÍDA AL VACÍO", "El proceso finalizó correctamente"]
 const END_COLORS: Array[Color] = [NeonPalette.PINK, NeonPalette.ORANGE, NeonPalette.LIME]
+## Barra de vida del jefe, debajo de la barra de meta.
+const BOSS_TOP: float = 380.0
+const BOSS_BAR_HEIGHT: float = 30.0
+const BOSS_TITLE: String = "☠ KERNEL.EXE"
+const BOSS_TITLE_SIZE: int = 34
+const BOSS_COLOR: Color = Color(1.0, 0.05, 0.12)
+## Aviso de acelerón: aparece y se apaga en este tiempo (cosmético, usa delta).
+const SPEED_FLASH_TIME: float = 1.2
+const SPEED_FONT_SIZE: int = 72
+const SPEED_UP_TEXT: String = "▲ VELOCIDAD x%.2f"
+const SPEED_NORMAL_TEXT: String = "▼ VELOCIDAD NORMAL"
 
 var _top_bar: Control
 var _distance: SegmentDisplay
@@ -45,6 +56,11 @@ var _detail: Label
 var _stats: Label
 var _gems: int = 0
 var _goal_enabled: bool = false
+var _boss_box: VBoxContainer
+var _boss_bar: ProgressBar
+var _boss_on: bool = false
+var _speed_label: Label
+var _speed_flash: float = 0.0
 
 @onready var _debug: DebugOverlay = $DebugOverlay
 
@@ -52,6 +68,8 @@ var _goal_enabled: bool = false
 func _ready() -> void:
 	_build_top_bar()
 	_build_goal_bar()
+	_build_boss_bar()
+	_build_speed_label()
 	_build_gif()
 	_build_dialog()
 	set_in_game(false)
@@ -62,6 +80,8 @@ func set_in_game(in_game: bool) -> void:
 	_top_bar.visible = in_game
 	_gif_window.visible = in_game
 	_goal_bar.visible = in_game and _goal_enabled
+	_boss_box.visible = false
+	_speed_label.visible = false
 	_dialog.visible = false
 
 
@@ -77,6 +97,33 @@ func set_debug_visible(on: bool) -> void:
 
 func on_run_started(_seed_value: int, _bpm: float) -> void:
 	_dialog.visible = false
+	_speed_flash = 0.0
+	_speed_label.visible = false
+
+
+## El nivel tiene jefe: la barra aparece cuando empieza su fase (primer hp_changed).
+func on_boss_enabled(on: bool) -> void:
+	_boss_on = on
+	_boss_box.visible = false
+
+
+func on_boss_hp_changed(hp: float) -> void:
+	_boss_box.visible = _boss_on and _top_bar.visible
+	_boss_bar.value = hp
+
+
+func on_speed_changed(multiplier: float) -> void:
+	_speed_label.text = SPEED_UP_TEXT % multiplier if multiplier > 1.0 else SPEED_NORMAL_TEXT
+	_speed_flash = SPEED_FLASH_TIME
+	_speed_label.visible = true
+
+
+func _process(delta: float) -> void:
+	if _speed_flash <= 0.0:
+		return
+	_speed_flash = maxf(_speed_flash - delta, 0.0)
+	_speed_label.modulate.a = _speed_flash / SPEED_FLASH_TIME
+	_speed_label.visible = _speed_flash > 0.0
 
 
 func on_score_changed(score: int) -> void:
@@ -169,6 +216,43 @@ func _build_goal_bar() -> void:
 	_goal_bar.add_theme_stylebox_override(&"background", background)
 	_goal_bar.add_theme_stylebox_override(&"fill", fill)
 	add_child(_goal_bar)
+
+
+func _build_boss_bar() -> void:
+	_boss_box = VBoxContainer.new()
+	_boss_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_boss_box.offset_left = MARGIN
+	_boss_box.offset_right = -MARGIN
+	_boss_box.offset_top = BOSS_TOP
+	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_box.add_child(NeonTheme.title_label(BOSS_TITLE, BOSS_TITLE_SIZE, BOSS_COLOR, Color.BLACK, 6))
+	_boss_bar = ProgressBar.new()
+	_boss_bar.custom_minimum_size.y = BOSS_BAR_HEIGHT
+	_boss_bar.min_value = 0.0
+	_boss_bar.max_value = 1.0
+	_boss_bar.value = 1.0
+	_boss_bar.show_percentage = false
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var background: StyleBoxFlat = NeonTheme.box(RetroWindow.BODY_BG, BOSS_COLOR)
+	background.shadow_size = 0
+	background.set_content_margin_all(0.0)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = BOSS_COLOR
+	_boss_bar.add_theme_stylebox_override(&"background", background)
+	_boss_bar.add_theme_stylebox_override(&"fill", fill)
+	_boss_box.add_child(_boss_bar)
+	_boss_box.visible = false
+	add_child(_boss_box)
+
+
+func _build_speed_label() -> void:
+	_speed_label = NeonTheme.title_label("", SPEED_FONT_SIZE, NeonPalette.ORANGE, Color.BLACK, 10)
+	_speed_label.set_anchors_preset(Control.PRESET_CENTER)
+	_speed_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_speed_label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_speed_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speed_label.visible = false
+	add_child(_speed_label)
 
 
 ## Ventanita decorativa abajo a la izquierda. Si existe assets/sprites/hud_gif.png, lo usa.

@@ -2,7 +2,8 @@ class_name LaneTrack
 extends Node3D
 ## Pista infinita neón con segmentos reciclados (pool fijo): piso con grilla, rieles
 ## laterales y un arco neón por segmento. Más un suelo synthwave fijo alrededor.
-## El desplazamiento se calcula desde el reloj de audio: offset = song_time * velocidad.
+## El desplazamiento se calcula desde el reloj de audio: offset = distancia recorrida en
+## song_time (SpeedProfile; con acelerones la pista corre más rápido).
 
 const GRID_SHADER: Shader = preload("res://assets/shaders/neon_grid.gdshader")
 const GROUND_SHADER: Shader = preload("res://assets/shaders/ground_grid.gdshader")
@@ -26,7 +27,10 @@ const HAZARD_PER_SEGMENT: int = 3
 const HAZARD_GLOW: float = 3.2
 
 var _game: GameConfig
-var _speed: float = 14.0
+var _profile: SpeedProfile
+var _bpm: float = 120.0
+var _rail_material: ShaderMaterial
+var _arch_materials: Array[ShaderMaterial] = []
 var _segments: Array[Node3D] = []
 ## Por segmento: grupo de rieles y grupo de marcas de peligro (se alternan).
 var _rails: Array[Node3D] = []
@@ -35,9 +39,10 @@ var _hazards: Array[Node3D] = []
 var open_edge_query: Callable = Callable()
 
 
-func setup(game: GameConfig, bpm: float) -> void:
+func setup(game: GameConfig, bpm: float, profile: SpeedProfile) -> void:
 	_game = game
-	_speed = game.scroll_speed(bpm)
+	_bpm = bpm
+	_profile = profile
 	if _segments.is_empty():
 		_build_segments()
 		_build_ground()
@@ -47,7 +52,8 @@ func setup(game: GameConfig, bpm: float) -> void:
 ## Conectado a RhythmClock.tick.
 func on_tick(song_time: float) -> void:
 	var period: float = _game.segment_length * STRIPE_PERIOD
-	var offset: float = fposmod(song_time * _speed, period)
+	var travelled: float = _profile.distance_at(song_time)
+	var offset: float = fposmod(travelled, period)
 	for i: int in _segments.size():
 		var slot: int = i - SEGMENTS_BEHIND * STRIPE_PERIOD
 		var z: float = -float(slot) * _game.segment_length + offset
@@ -55,9 +61,19 @@ func on_tick(song_time: float) -> void:
 		var open: bool = false
 		if open_edge_query.is_valid():
 			# Beat del nivel que corresponde al centro de este segmento.
-			open = bool(open_edge_query.call((song_time * _speed - z) / _game.units_per_beat))
+			var t: float = _profile.time_at_distance(travelled - z)
+			open = bool(open_edge_query.call(RhythmClock.beat_at(t, _bpm)))
 		_rails[i].visible = not open
 		_hazards[i].visible = open
+
+
+## Colores del tema del nivel: rieles y los dos colores alternados de los arcos.
+func apply_colors(rail: Color, arch_a: Color, arch_b: Color) -> void:
+	if _rail_material == null:
+		return
+	_rail_material.set_shader_parameter(&"color", rail)
+	_arch_materials[0].set_shader_parameter(&"color", arch_a)
+	_arch_materials[1].set_shader_parameter(&"color", arch_b)
 
 
 func _build_segments() -> void:
@@ -78,6 +94,7 @@ func _build_segments() -> void:
 	var beam_mesh := BoxMesh.new()
 	beam_mesh.size = Vector3(arch_half * 2.0 + ARCH_THICKNESS, ARCH_THICKNESS, ARCH_THICKNESS)
 	var rail_mat: ShaderMaterial = NeonPalette.solid_material(NeonPalette.CYAN, RAIL_GLOW)
+	_rail_material = rail_mat
 	var hazard_mesh := BoxMesh.new()
 	hazard_mesh.size = HAZARD_SIZE
 	var hazard_mat: ShaderMaterial = NeonPalette.solid_material(NeonPalette.ORANGE, HAZARD_GLOW)
@@ -85,6 +102,7 @@ func _build_segments() -> void:
 		NeonPalette.solid_material(NeonPalette.PINK, ARCH_GLOW),
 		NeonPalette.solid_material(NeonPalette.PURPLE, ARCH_GLOW),
 	]
+	_arch_materials = arch_mats
 
 	var count: int = ceili(float(_game.segment_count) / STRIPE_PERIOD) * STRIPE_PERIOD
 	for i: int in count:

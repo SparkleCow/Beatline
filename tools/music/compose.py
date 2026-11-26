@@ -75,6 +75,48 @@ def lead(midi, length):
         out[i] = (0.6 * math.sin(2 * math.pi * ph) + 0.4 * tri) * min(1.0, i / 400) * min(1.0, (n - i) / 1500) * 0.2
     return out
 
+def choir(midis, length):
+    """Coro oscuro: sierras filtradas por dos formantes (vocal "a"), entrada lenta."""
+    n = int(length * SR); out = array('f', bytes(4 * n))
+    fs = [hz(m) * d for m in midis for d in (0.995, 1.005)]
+    b1 = b2 = l1 = l2 = 0.0
+    c1 = 2 * math.sin(math.pi * 700 / SR); c2 = 2 * math.sin(math.pi * 1150 / SR); q = 0.12
+    for i in range(n):
+        t = i / SR
+        raw = sum(saw(f * t + k * 0.21) for k, f in enumerate(fs)) / len(fs)
+        l1 += c1 * b1; b1 += c1 * (raw - l1 - q * b1)
+        l2 += c2 * b2; b2 += c2 * (raw - l2 - q * b2)
+        out[i] = (b1 + 0.6 * b2) * min(1.0, t / 1.2) * min(1.0, (n - i) / (0.4 * SR)) * 0.16
+    return out
+
+def bell(midi, length):
+    """Campana de vidrio: senoidales inarmónicas con caída larga (brillo Y2K)."""
+    n = int(length * SR); out = array('f', bytes(4 * n)); f = hz(midi)
+    for i in range(n):
+        t = i / SR
+        v = math.sin(2 * math.pi * f * t) + 0.5 * math.sin(2 * math.pi * f * 2.76 * t) * math.exp(-t * 9) \
+            + 0.25 * math.sin(2 * math.pi * f * 5.4 * t) * math.exp(-t * 16)
+        out[i] = v * math.exp(-t * 4.5) * min(1.0, i / 30) * 0.11
+    return out
+
+def static(rng, length):
+    """Ráfaga de estática / glitch: ruido cortado en trozos."""
+    n = int(length * SR); out = array('f', bytes(4 * n)); hold = 0.0; chunk = 1
+    for i in range(n):
+        if i % chunk == 0:
+            hold = rng.uniform(-1, 1) if rng.random() < 0.7 else 0.0; chunk = rng.choice((8, 16, 32, 64))
+        out[i] = hold * 0.22 * (1 - i / n)
+    return out
+
+def rain(rng, n):
+    """Lluvia: ruido suave con gotas al azar (textura de fondo de toda la pista)."""
+    out = array('f', bytes(4 * n)); y = 0.0
+    for i in range(n):
+        y += 0.02 * (rng.uniform(-1, 1) - y)
+        drop = rng.uniform(-1, 1) * 0.5 if rng.random() < 0.0004 else 0.0
+        out[i] = y * 0.6 + drop * 0.12
+    return out
+
 def put(buf, off, src, gain=1.0):
     n = min(len(src), len(buf) - off)
     if n <= 0: return
@@ -82,7 +124,13 @@ def put(buf, off, src, gain=1.0):
     if gain != 1.0: s = array('f', (v * gain for v in s))
     buf[off:off + n] = array('f', map(add, buf[off:off + n], s))
 
-def compose(path, bpm, root, prog, bass_steps, lead_line, seed):
+def compose(path, bpm, root, prog, bass_steps, lead_line, seed, scale=None, style=None):
+    """`scale` y `style` cambian el carácter; sin ellos suena como las pistas originales."""
+    global SCALE
+    SCALE = scale or [0, 2, 3, 5, 7, 8, 10]
+    sty = style or {}
+    arp_oct = sty.get('arp_oct', 24); snare_beats = sty.get('snare_beats', (1, 3))
+    drive = sty.get('drive', 1.5); sparse_hats = sty.get('sparse_hats', False)
     rng = random.Random(seed)
     spb = SR * 60 / bpm; step = spb / 4; bars = 32
     total = round(bars * 4 * spb)
@@ -104,14 +152,18 @@ def compose(path, bpm, root, prog, bass_steps, lead_line, seed):
             for b in range(4):
                 put(L, at(bar, b * 4), K); put(R, at(bar, b * 4), K)
         if drums and sec >= 1:
-            for b in (1, 3):
+            for b in snare_beats:
                 put(L, at(bar, b * 4), S, 0.9); put(R, at(bar, b * 4), S, 0.9)
+        if drums and sty.get('ghost_kicks') and sec >= 2:
+            for g in (7, 14):
+                put(L, at(bar, g), K, 0.45); put(R, at(bar, g), K, 0.45)
         if bar % 8 == 7 and sec >= 1:                       # redoble al cerrar la sección
             for st in (12, 13, 14, 15):
                 put(L, at(bar, st), S, 0.5 + 0.1 * (st - 12)); put(R, at(bar, st), S, 0.5 + 0.1 * (st - 12))
         if drums:
             for st in range(16):
                 if sec == 0 and st % 2: continue
+                if sparse_hats and st % 4 != 2: continue
                 h = OH if st % 4 == 2 else H
                 g = 1.0 if st % 4 == 2 else (0.75 if st % 2 == 0 else 0.45)
                 put(L, at(bar, st), h, g * 0.8); put(R, at(bar, st), h, g)
@@ -127,10 +179,22 @@ def compose(path, bpm, root, prog, bass_steps, lead_line, seed):
             seq = [chord[0], chord[1], chord[2], chord[1] + 12, chord[2], chord[0] + 12, chord[1], chord[2] + 12]
             for st in range(16):
                 if rng.random() < 0.1: continue
-                a = note(arp, seq[st % 8] + 24, 0.22)
+                a = note(arp, seq[st % 8] + arp_oct, 0.22)
                 o = at(bar, st); e = round(3 * step)
                 put(L, o, a, 0.9); put(R, o, a, 0.6)
                 put(R, o + e, a, 0.45); put(L, o + 2 * e, a, 0.25)   # eco de corchea con puntillo
+        if sty.get('choir') and sec >= 1:
+            ck = ('choir', d)
+            if ck not in cache: cache[ck] = choir([c + 12 for c in chord] + [chord[0] + 24], 4 * 60 / bpm)
+            put(L, at(bar, 0), cache[ck], 1.1); put(R, at(bar, 0), cache[ck], 0.9)
+        if sty.get('bells') and sec >= 1:
+            pat = [chord[2] + 36, chord[0] + 36, chord[1] + 36, chord[0] + 48]
+            for k, stp in enumerate((0, 3, 6, 10, 12, 14)):
+                bl = note(bell, pat[k % 4], 0.9)
+                put(L, at(bar, stp), bl, 0.9 if k % 2 else 0.5); put(R, at(bar, stp), bl, 0.5 if k % 2 else 0.9)
+        if sty.get('static') and bar % 4 == 3:
+            sb = static(rng, 0.35)
+            put(L, at(bar, 12), sb); put(R, at(bar, 13), sb)
         if sec >= 2:
             for st, dg, ln in lead_line[bar % len(lead_line)]:
                 a = note(lead, deg(root, dg) + 24, ln * step_s)
@@ -144,11 +208,14 @@ def compose(path, bpm, root, prog, bass_steps, lead_line, seed):
         brk = (b // 4) // 8 == 3 and (b // 4) % 8 < 4
         full[o:o + n] = env[:n] if not brk else array('f', [0.9] * n)
     duck = array('f', map(mul, duck, full))
+    if sty.get('rain'):
+        rn = rain(rng, total); rr = rn[1000:] + rn[:1000]
+        L = array('f', map(add, L, rn)); R = array('f', map(add, R, rr))
     with wave.open(path, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
         frames = bytearray(4 * total)
         for i in range(total):
-            l = math.tanh((L[i] + duck[i]) * 1.5) * 0.9; r = math.tanh((R[i] + duck[i]) * 1.5) * 0.9
+            l = math.tanh((L[i] + duck[i]) * drive) * 0.9; r = math.tanh((R[i] + duck[i]) * drive) * 0.9
             struct.pack_into('<hh', frames, 4 * i, int(l * 32767), int(r * 32767))
         w.writeframes(bytes(frames))
     print(path, total / SR, 's')
@@ -157,9 +224,31 @@ EIGHTHS = [0, 2, 4, 6, 8, 10, 12, 14]
 GALLOP = [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15]
 SYNC = [0, 3, 4, 6, 8, 11, 12, 14, 15]
 out = sys.argv[1]
-compose(out + '/cold_circuit_126bpm.wav', 126, 45, [0, 5, 2, 6], EIGHTHS,
-        [[(0, 4, 8), (8, 2, 8)], [(0, 5, 12), (12, 4, 4)], [(0, 2, 8), (8, 1, 8)], [(0, 4, 6), (6, 3, 2), (8, 1, 8)]], 1)
-compose(out + '/glass_cathedral_132bpm.wav', 132, 38, [0, 3, 5, 4], SYNC,
-        [[(0, 7, 6), (6, 4, 10)], [(0, 5, 8), (8, 3, 8)], [(0, 7, 4), (4, 5, 4), (8, 4, 8)], [(0, 6, 12), (12, 4, 4)]], 2)
-compose(out + '/black_static_140bpm.wav', 140, 42, [0, 0, 5, 6], GALLOP,
-        [[(0, 2, 4), (4, 4, 4), (8, 2, 8)], [(0, 4, 12), (12, 2, 4)], [(0, 5, 8), (8, 4, 8)], [(0, 6, 8), (8, 4, 4), (12, 1, 4)]], 3)
+only = set(sys.argv[2:])  # nombres a generar (vacío = todas)
+def want(name): return not only or name in only
+if want('cold_circuit_126bpm'):
+    compose(out + '/cold_circuit_126bpm.wav', 126, 45, [0, 5, 2, 6], EIGHTHS,
+            [[(0, 4, 8), (8, 2, 8)], [(0, 5, 12), (12, 4, 4)], [(0, 2, 8), (8, 1, 8)], [(0, 4, 6), (6, 3, 2), (8, 1, 8)]], 1)
+if want('glass_cathedral_132bpm'):
+    compose(out + '/glass_cathedral_132bpm.wav', 132, 38, [0, 3, 5, 4], SYNC,
+            [[(0, 7, 6), (6, 4, 10)], [(0, 5, 8), (8, 3, 8)], [(0, 7, 4), (4, 5, 4), (8, 4, 8)], [(0, 6, 12), (12, 4, 4)]], 2)
+if want('black_static_140bpm'):
+    compose(out + '/black_static_140bpm.wav', 140, 42, [0, 0, 5, 6], GALLOP,
+            [[(0, 2, 4), (4, 4, 4), (8, 2, 8)], [(0, 4, 12), (12, 2, 4)], [(0, 5, 8), (8, 4, 8)], [(0, 6, 8), (8, 4, 4), (12, 1, 4)]], 3)
+
+# --- Pistas de los niveles estándar (uso: compose.py <dir> [nombre ...]) ---
+DORIAN = [0, 2, 3, 5, 7, 9, 10]
+PHRYGIAN = [0, 1, 3, 5, 7, 8, 10]
+HALF = [0, 4, 6, 8, 12, 14]
+if want('neon_rain_118bpm'):  # Nivel 1: lento, frío, coro oscuro y lluvia.
+    compose(out + '/neon_rain_118bpm.wav', 118, 45, [0, 5, 3, 6], HALF,
+            [[(0, 4, 12), (12, 2, 4)], [(0, 0, 16)], [(0, 5, 8), (8, 4, 8)], [(0, 2, 16)]], 11,
+            style={'choir': True, 'rain': True, 'snare_beats': (2,), 'sparse_hats': True, 'arp_oct': 12, 'drive': 1.3})
+if want('crystal_void_134bpm'):  # Nivel 2: brillante, campanas de vidrio, dórico.
+    compose(out + '/crystal_void_134bpm.wav', 134, 40, [0, 3, 4, 6], SYNC,
+            [[(0, 9, 6), (6, 7, 10)], [(0, 11, 8), (8, 9, 8)], [(0, 7, 4), (4, 9, 4), (8, 11, 8)], [(0, 12, 12), (12, 9, 4)]], 12,
+            scale=DORIAN, style={'bells': True, 'arp_oct': 36, 'drive': 1.2})
+if want('black_signal_150bpm'):  # Nivel 3: EBM agresivo, frigio, galope y estática.
+    compose(out + '/black_signal_150bpm.wav', 150, 41, [0, 1, 0, 6], GALLOP,
+            [[(0, 1, 4), (4, 0, 4), (8, 1, 8)], [(0, 4, 12), (12, 1, 4)], [(0, 3, 8), (8, 1, 8)], [(0, 6, 8), (8, 4, 4), (12, 1, 4)]], 13,
+            scale=PHRYGIAN, style={'static': True, 'ghost_kicks': True, 'drive': 2.4, 'arp_oct': 12})

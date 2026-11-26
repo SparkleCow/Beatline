@@ -2,13 +2,14 @@ class_name ObstacleSpawner
 extends Node3D
 ## Coloca obstáculos según LevelPattern y el reloj de audio.
 ##
-## REGLA DE ORO: la posición de cada obstáculo es z = (song_time - hit_time) * velocidad.
+## REGLA DE ORO: la posición de cada obstáculo es z = distancia(song_time) - distancia(hit_time)
+## (ver SpeedProfile; a velocidad constante es (song_time - hit_time) * velocidad).
 ## No hay movimiento acumulado con delta: si el audio se atrasa, el mundo se atrasa con él.
 ## Usa un pool pre-instanciado; nunca crea ni libera nodos durante la partida.
 
 signal player_hit(lane: int, kind: int)
-## El jugador pisó una rampa de impulso.
-signal ramp_hit
+## El jugador pisó una rampa de impulso; `flight_beats` = duración del vuelo.
+signal ramp_hit(flight_beats: float)
 signal gem_collected(total: int)
 
 ## Altura de suelo que significa "vacío" (hueco o fuera de la pista).
@@ -30,6 +31,13 @@ const GEM_PICKUP_SCALE: float = 1.5
 const GEM_GLOW: float = 3.5
 const RAMP_GLOW: float = 2.6
 const GAP_COLOR: Color = Color(1.0, 0.08, 0.2)
+## Abismo bajo el vuelo de rampa: empieza y termina con este margen (beats) dentro del vuelo.
+const ABYSS_START_BEATS: float = 0.35
+const ABYSS_END_MARGIN_BEATS: float = 0.5
+## Marca de acelerón: franja a lo ancho de la pista.
+const PAD_LENGTH: float = 1.4
+const PAD_HEIGHT: float = 0.04
+const PAD_COLOR: Color = Color(1.0, 0.55, 0.1)
 const GEM_COLOR: Color = Color(1.0, 0.9, 0.2)
 
 var pattern: LevelPattern
@@ -67,6 +75,13 @@ var _long_gap_size: Vector3 = Vector3.ONE
 var _gem_size: Vector3 = Vector3.ONE
 var _seconds_per_beat: float = 0.5
 var _gems: int = 0
+var _profile: SpeedProfile
+var _pad_times: PackedFloat64Array = PackedFloat64Array()
+var _next_pad: int = 0
+var _pad_mesh: BoxMesh
+var _pad_material: ShaderMaterial
+var _abyss_mesh: BoxMesh
+var _abyss_size: Vector3 = Vector3.ONE
 
 
 func setup(game: GameConfig, difficulty: DifficultyConfig, level_seed: int, bpm: float) -> void:
@@ -90,6 +105,9 @@ func reset() -> void:
 		_pool.append(obstacle)
 	_active.clear()
 	pattern = LevelPattern.new(_level_seed, _bpm, _game, _difficulty)
+	_profile = pattern.speed
+	_pad_times = _profile.change_times()
+	_next_pad = 0
 	_next_row = 0
 	_hit_emitted = false
 	_gems = 0
@@ -106,16 +124,17 @@ func ground_height_at(x: float, song_time: float) -> float:
 	if absf(x) > _game.track_half_width():
 		return VOID
 	var ground: float = 0.0
+	var now: float = _profile.distance_at(song_time)
 	for obstacle: Obstacle in _active:
 		var kind: int = obstacle.kind
 		var is_gap: bool = kind == LevelPattern.Kind.GAP or kind == LevelPattern.Kind.LONG_GAP
 		if not is_gap and kind != LevelPattern.Kind.PLATFORM:
 			continue
-		var z: float = (song_time - obstacle.hit_time) * _speed
+		var z: float = now - obstacle.hit_dist
 		if is_gap:
 			# El hueco cuenta por el centro del cubo: medio cubo de perdón en cada borde.
 			if absf(z) < obstacle.size.z * 0.5 \
-					and absf(x - obstacle.to_x) < _game.lane_width * 0.5 * _game.collision_forgiveness:
+					and absf(x - obstacle.to_x) < obstacle.size.x * 0.5 * _game.collision_forgiveness:
 				return VOID
 		elif absf(z) < (obstacle.size.z + _player_size.z) * 0.5 \
 				and absf(x - obstacle.to_x) < (obstacle.size.x + _player_size.x) * 0.5 * _game.collision_forgiveness:
@@ -136,11 +155,15 @@ func on_tick(song_time: float) -> void:
 	while _next_row < pattern.rows.size() and pattern.rows[_next_row].time <= horizon:
 		_spawn_row(pattern.rows[_next_row])
 		_next_row += 1
+	while _next_pad < _pad_times.size() and _pad_times[_next_pad] <= horizon:
+		_spawn_pad(_pad_times[_next_pad])
+		_next_pad += 1
 
 	var despawn_z: float = _game.despawn_distance
+	var now: float = _profile.distance_at(song_time)
 	for i: int in range(_active.size() - 1, -1, -1):
 		var obstacle: Obstacle = _active[i]
-		obstacle.position.z = (song_time - obstacle.hit_time) * _speed
+		obstacle.position.z = now - obstacle.hit_dist
 		if obstacle.position.z - obstacle.size.z * 0.5 > despawn_z:
 			_recycle(i)
 			continue
@@ -152,12 +175,12 @@ func on_tick(song_time: float) -> void:
 		if _hit_emitted or not _overlaps_player(obstacle):
 			continue
 		match obstacle.kind:
-			LevelPattern.Kind.GAP, LevelPattern.Kind.LONG_GAP:
-				pass  # Los huecos no chocan: el jugador cae (ver ground_height_at).
+			LevelPattern.Kind.GAP, LevelPattern.Kind.LONG_GAP, Obstacle.KIND_PAD:
+				pass  # Huecos (el jugador cae, ver ground_height_at) y marcas: no chocan.
 			LevelPattern.Kind.RAMP:
 				if not obstacle.triggered:
 					obstacle.triggered = true
-					ramp_hit.emit()
+					ramp_hit.emit(_difficulty.ramp_flight(_game))
 			Obstacle.KIND_GEM:
 				_recycle(i)
 				_gems += 1
@@ -207,7 +230,9 @@ func _spawn_row(row: LevelPattern.Row) -> void:
 			continue
 		has_ramp = has_ramp or kind == LevelPattern.Kind.RAMP
 		_spawn_kind(kind, lane, row, color_index)
-	if has_ramp:
+	if has_ramp and _difficulty.ramp_over_abyss:
+		_spawn_abyss(row.time)
+	elif has_ramp:
 		# Línea de muros que se sobrevuela durante el súper salto.
 		var wall_time: float = row.time + _game.ramp_wall_delay_beats * _seconds_per_beat
 		for lane: int in row.lanes.size():
@@ -229,8 +254,9 @@ func _spawn_kind(kind: int, lane: int, row: LevelPattern.Row, color_index: int) 
 			_place(lane, kind, row.time, _long_gap_size, _long_gap_mesh, _long_gap_material)
 		LevelPattern.Kind.PLATFORM:
 			# El frente llega al cubo justo en row.time (cima del salto); el centro, después.
-			var lead: float = (_game.platform_size.z + _player_size.z) * 0.5 / _speed
-			_place(lane, kind, row.time + lead, _game.platform_size, _platform_mesh,
+			var lead: float = (_game.platform_size.z + _player_size.z) * 0.5
+			var center_time: float = _profile.time_at_distance(_profile.distance_at(row.time) + lead)
+			_place(lane, kind, center_time, _game.platform_size, _platform_mesh,
 					_platform_materials[color_index])
 		LevelPattern.Kind.RAMP:
 			var ramp: Obstacle = _place(lane, kind, row.time, _game.ramp_size, _ramp_mesh, _ramp_material)
@@ -239,6 +265,42 @@ func _spawn_kind(kind: int, lane: int, row: LevelPattern.Row, color_index: int) 
 			var mover: Obstacle = _place(lane, kind, row.time, _game.wall_size, _wall_mesh,
 					_mover_materials[color_index])
 			mover.from_x = _game.lane_x(_mover_partner_lane(lane, row.lanes))
+
+
+## Abismo a lo ancho de la pista bajo el vuelo de rampa (salto largo): paneles seguidos
+## desde poco después del despegue hasta poco antes del aterrizaje.
+func _spawn_abyss(ramp_time: float) -> void:
+	var flight: float = _difficulty.ramp_flight(_game)
+	var d0: float = _profile.distance_at(ramp_time + ABYSS_START_BEATS * _seconds_per_beat)
+	var d1: float = _profile.distance_at(ramp_time + (flight - ABYSS_END_MARGIN_BEATS) * _seconds_per_beat)
+	var count: int = maxi(1, ceili((d1 - d0) / _abyss_size.z))
+	var step: float = (d1 - d0) / float(count)
+	for i: int in count:
+		var center: float = d0 + step * (float(i) + 0.5)
+		var panel: Obstacle = _place(_game.center_lane(), LevelPattern.Kind.LONG_GAP,
+				_profile.time_at_distance(center), _abyss_size, _abyss_mesh, _long_gap_material)
+		panel.to_x = 0.0
+		panel.position.x = 0.0
+
+
+## Franja de acelerón a lo ancho de la pista, justo donde cambia la velocidad.
+func _spawn_pad(time: float) -> void:
+	var pad: Obstacle = _place(_game.center_lane(), Obstacle.KIND_PAD, time, _pad_mesh.size,
+			_pad_mesh, _pad_material)
+	pad.to_x = 0.0
+	pad.position.x = 0.0
+
+
+## Colores de obstáculos del tema del nivel (uno por compás, en orden).
+func apply_palette(colors: Array[Color]) -> void:
+	if colors.is_empty() or _wall_materials.is_empty():
+		return
+	for i: int in _wall_materials.size():
+		var c: Color = colors[i % colors.size()]
+		_wall_materials[i].set_shader_parameter(&"edge_color", c)
+		_low_materials[i].set_shader_parameter(&"edge_color", c)
+		_mover_materials[i].set_shader_parameter(&"edge_color", c)
+		_platform_materials[i].set_shader_parameter(&"edge_color", c)
 
 
 ## Carril vecino con el que baila un muro móvil: prefiere uno libre en la fila.
@@ -265,6 +327,7 @@ func _spawn_gem(row: LevelPattern.Row, over_ramp: bool) -> void:
 	var gem: Obstacle = _take_from_pool()
 	gem.activate(row.gem_lane, Obstacle.KIND_GEM, time, _gem_size, _game.lane_x(row.gem_lane),
 			_gem_mesh, _gem_material, base_y - _gem_size.y * 0.5)
+	gem.hit_dist = _profile.distance_at(time)
 	gem.position.z = -_game.view_distance
 	_active.append(gem)
 
@@ -272,6 +335,7 @@ func _spawn_gem(row: LevelPattern.Row, over_ramp: bool) -> void:
 func _place(lane: int, kind: int, hit_time: float, size: Vector3, mesh: Mesh, material: Material) -> Obstacle:
 	var obstacle: Obstacle = _take_from_pool()
 	obstacle.activate(lane, kind, hit_time, size, _game.lane_x(lane), mesh, material)
+	obstacle.hit_dist = _profile.distance_at(hit_time)
 	obstacle.position.z = -_game.view_distance
 	_active.append(obstacle)
 	return obstacle
@@ -335,6 +399,12 @@ func _build_shared_resources() -> void:
 	_gem_mesh.radial_segments = 4
 	_gem_mesh.rings = 1
 	_gem_material = NeonPalette.solid_material(GEM_COLOR, GEM_GLOW)
+	_pad_mesh = BoxMesh.new()
+	_pad_mesh.size = Vector3(_game.lane_width * _game.lane_count, PAD_HEIGHT, PAD_LENGTH)
+	_pad_material = NeonPalette.edges_material(PAD_COLOR, _pad_mesh.size, true)
+	_abyss_size = Vector3(_game.lane_width * _game.lane_count, _game.gap_panel_height, _game.gap_long_length)
+	_abyss_mesh = BoxMesh.new()
+	_abyss_mesh.size = _abyss_size
 
 
 static func _void_material(size: Vector3) -> ShaderMaterial:

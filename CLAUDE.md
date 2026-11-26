@@ -3,6 +3,7 @@
 ## El juego
 Runner rítmico 3D por carriles para móvil (vertical). El jugador avanza solo por una pista de neón de 5 carriles: desliza izq/der para cambiar de carril y toca para saltar (toque = salto corto; deslizar arriba y mantener = salto alto). Hay huecos, plataformas elevadas, rampas, muros móviles, tramos sin riel y gemas. Los obstáculos llegan sincronizados con la música.
 
+- **Niveles estándar** (`LevelCatalog`): la base del juego, de menos a más difícil (meta ~10, hoy 3), cada uno con pista, tema y mecánicas propias (acelerones, curvas, saltos largos, jefe).
 - **Gancho:** nivel diario (en el menú solo se pueden jugar hoy y ayer). Una semilla derivada de la fecha UTC genera el nivel **y** la música del día; todos juegan lo mismo ese día.
 - **Música procedural:** generada por código desde la semilla (bombo, caja, hi-hat, bajo, melodía; pentatónica / menor natural; 110–140 BPM). Cero música con derechos.
 - **Estética (hito 3):** geométrica, neón sobre oscuro, glow, partículas, solo primitivas generadas por código.
@@ -21,20 +22,20 @@ Runner rítmico 3D por carriles para móvil (vertical). El jugador avanza solo p
 | `scenes/` | `main.tscn` (raíz), `game.tscn` (mundo 3D y sistemas), `ui/hud.tscn` |
 | `scripts/core/` | `game_manager` (orquesta y cablea señales), `daily_seed`, `rhythm_clock`, `main` |
 | `scripts/config/` | Clases `Resource` de configuración (`GameConfig`, `MusicConfig`, `DifficultyConfig`) |
-| `scripts/level/` | `level_pattern` (lógica pura del nivel), `obstacle_spawner`, `obstacle`, `lane_track`, `level_catalog` (niveles fijos, hoy sin uso en el menú) |
+| `scripts/level/` | `level_pattern` (lógica pura del nivel), `obstacle_spawner`, `obstacle`, `lane_track`, `level_catalog` (niveles estándar), `speed_profile` (acelerones: distancia recorrida desde el reloj) |
 | `scripts/player/` | `player_controller`, `input_handler` |
 | `scripts/audio/` | `music_generator`, `synth_voices`, `drum_pattern`, `track_library` + `track_player` (pistas .ogg), `sfx_player` |
-| `scripts/fx/` | `neon_fx` (pulso de shaders), `camera_rig` (cámara estable), `neon_palette` |
+| `scripts/fx/` | `neon_fx` (pulso, scroll y curvas como globales de shader), `level_theme` (cielo, pista, niebla y paleta por nivel), `boss` (mini jefe), `camera_rig` (cámara estable), `neon_palette` |
 | `scripts/ui/` | `hud`, `main_menu`, `neon_theme`, `retro_window`, `segment_display`, `retro_gif`, `debug_overlay` |
 | `resources/` | Instancias `.tres` de configuración (tempos, escalas, dificultad, pista) |
 | `assets/` | `audio/music/` (pistas `nombre_<BPM>bpm.ogg`), `sprites/` (tiras PNG para `RetroGif`), `fonts/`, `shaders/` |
 | `tests/` | Runner propio (`run_tests.gd`) + `test_*.gd` |
-| `tools/` | `godot.sh` (Godot headless) y `verify.sh` (verificación completa) |
+| `tools/` | `godot.sh` (Godot headless), `verify.sh` (verificación completa), `music/compose.py` (pistas originales), `art/generate_art.gd` (fondos y GIFs por código) |
 | `docs/` | `DECISIONES.md` (registro de decisiones), `ROADMAP.md` |
 
 ## Regla de oro: el ritmo manda
 Toda aparición y posición de obstáculos se calcula desde el **reloj de audio** (`RhythmClock.song_time`, derivado de los frames que el mezclador ya consumió, compensando latencia). **Nunca** desde `_process` con delta acumulado.
-- Posición de un obstáculo: `z = (song_time - hit_time) * velocidad`.
+- Posición de un obstáculo: `z = distancia(song_time) - distancia(hit_time)` con `SpeedProfile` (a velocidad constante es `(song_time - hit_time) * velocidad`). Los acelerones solo pueden ser >= 1.
 - Pista, jugador (cambio de carril, salto) y colisiones también se evalúan con `song_time` vía la señal `RhythmClock.tick`.
 - Si agregas algo que deba ir a tiempo con la música, conéctalo a `tick`/`beat`/`bar`.
 
@@ -63,7 +64,13 @@ Toda aparición y posición de obstáculos se calcula desde el **reloj de audio*
 
 # Correr la escena principal N frames en headless con semilla fija
 ./tools/godot.sh --quit-after 300 -- --seed=12345
+
+# Regenerar arte (PNG en assets/sprites) y pistas (necesita ffmpeg para pasar a .ogg)
+./tools/godot.sh -s res://tools/art/generate_art.gd
+python tools/music/compose.py <carpeta_wav> [nombre_pista ...]
 ```
+Depuración con ventana: `-- --stage=N` arranca el nivel estándar N y `-- --invencible` desactiva choques y caídas.
+Ver un nivel sin jugar: `Godot_..._console.exe --path . --fixed-fps 30 --write-movie salida.avi --quit-after 900 -- --stage=3 --invencible`.
 `tools/godot.sh` agrega `--headless --path <repo>` y busca Godot en `$GODOT`, el PATH o la ruta de instalación de arriba.
 Para jugar con ventana: abrir el proyecto en el editor de Godot 4.7.2 y pulsar F5.
 Comandos de proyecto: `/verificar`, `/nuevo-sistema <nombre>`, `/checkpoint`. Subagente `revisor` para revisión de solo lectura.

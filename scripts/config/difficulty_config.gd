@@ -60,3 +60,29 @@ extends Resource
 @export_range(0.0, 1.0) var open_edge_probability: float = 0.0
 ## Probabilidad de que una fila traiga una gema sobre el camino posible.
 @export_range(0.0, 1.0) var gem_probability: float = 0.0
+
+@export_group("Niveles estándar")
+## Acelerones: (beat de inicio, multiplicador >= 1). Vacío = velocidad constante.
+@export var speed_sections: PackedVector2Array = PackedVector2Array()
+## Giros (solo visuales): (beat de inicio, curva lateral, curva vertical). La curva va
+## hacia ese valor en NeonFx.BEND_BLEND_BEATS. Vacío = pista recta.
+@export var bend_sections: PackedVector3Array = PackedVector3Array()
+## Duración en beats del vuelo de rampa (0 = GameConfig.ramp_jump_beats). Salto largo.
+@export var ramp_flight_beats: float = 0.0
+## True: la rampa lanza sobre un abismo en todos los carriles (en vez de una línea de muros).
+@export var ramp_over_abyss: bool = false
+## Compás en que empieza la fase del jefe (-1 = sin jefe). Dura hasta la meta del nivel.
+@export var boss_start_bar: int = -1
+## Durante el jefe: densidad de filas y fracción de muros móviles.
+@export_range(0.0, 1.0) var boss_density: float = 1.0
+@export_range(0.0, 1.0) var boss_mover_probability: float = 0.5
+
+
+## Beats de vuelo de la rampa con esta dificultad.
+func ramp_flight(game: GameConfig) -> float:
+	return ramp_flight_beats if ramp_flight_beats > 0.0 else game.ramp_jump_beats
+
+
+## Beat en que empieza el jefe, o -1.
+func boss_start_beat() -> float:
+	return -1.0 if boss_start_bar < 0 else float(boss_start_bar) * LevelPattern.RAMP_BEATS_PER_BAR

@@ -74,6 +74,10 @@ var gap_half_time: float = 0.0
 var long_gap_half_time: float = 0.0
 var platform_tail_time: float = 0.0
 var ramp_tail_time: float = 0.0
+## Velocidad del mundo (acelerones). Las garantías usan la velocidad base, que es la mínima.
+var speed: SpeedProfile
+## Beat en que empieza la fase del jefe (-1 = sin jefe).
+var boss_start_beat: float = -1.0
 
 var _difficulty: DifficultyConfig
 var _rng := RandomNumberGenerator.new()
@@ -92,18 +96,20 @@ func _init(level_seed: int, p_bpm: float, game: GameConfig, difficulty: Difficul
 	start_lane = game.center_lane()
 	seconds_per_beat = RhythmClock.time_of_beat(1.0, bpm)
 	time_per_move = maxf(game.lane_change_time, difficulty.min_time_per_lane_move)
-	var speed: float = game.scroll_speed(bpm)
-	occupancy_time = (maxf(game.wall_size.z, game.low_size.z) + game.player_size.z) / speed
+	var base_speed: float = game.scroll_speed(bpm)
+	occupancy_time = (maxf(game.wall_size.z, game.low_size.z) + game.player_size.z) / base_speed
 	jump_time = game.jump_duration_beats * seconds_per_beat
 	min_gap_time = maxf(difficulty.min_reaction_time, difficulty.min_row_gap_beats * seconds_per_beat)
 	var half_player: float = game.player_size.z * 0.5
-	gap_half_time = (game.gap_short_length * 0.5 + half_player) / speed
-	long_gap_half_time = (game.gap_long_length * 0.5 + half_player) / speed
+	gap_half_time = (game.gap_short_length * 0.5 + half_player) / base_speed
+	long_gap_half_time = (game.gap_long_length * 0.5 + half_player) / base_speed
 	# Plataforma: se recorre entera y luego se cae desde su altura (caída libre del salto).
 	var gravity: float = 8.0 * game.jump_height / (jump_time * jump_time)
-	platform_tail_time = (game.platform_size.z + game.player_size.z) / speed \
+	platform_tail_time = (game.platform_size.z + game.player_size.z) / base_speed \
 			+ sqrt(2.0 * game.platform_size.y / gravity)
-	ramp_tail_time = (game.ramp_jump_beats + RAMP_LANDING_MARGIN_BEATS) * seconds_per_beat
+	ramp_tail_time = (difficulty.ramp_flight(game) + RAMP_LANDING_MARGIN_BEATS) * seconds_per_beat
+	speed = SpeedProfile.for_level(game, difficulty, bpm)
+	boss_start_beat = difficulty.boss_start_beat()
 	if difficulty.long_gap_probability > 0.0 or difficulty.full_gap_probability > 0.0:
 		_max_head = long_gap_half_time
 	elif difficulty.gap_probability > 0.0:
@@ -121,16 +127,23 @@ func generate_until(beat_limit: float) -> void:
 		_maybe_open_span(b)
 		var progress: float = _progress(b)
 		var is_offbeat: bool = absf(b - roundf(b)) > OFFBEAT_EPSILON
+		var boss: bool = in_boss_phase(b)
 		if is_offbeat:
-			if progress < _difficulty.offbeat_unlock_progress:
+			if progress < _difficulty.offbeat_unlock_progress and not boss:
 				continue
 			if _rng.randf() >= _difficulty.offbeat_probability:
 				continue
 		if t - _last_row_time < min_gap_time - TIME_EPSILON:
 			continue
-		if _rng.randf() >= lerpf(_difficulty.start_density, _difficulty.max_density, progress):
+		var density: float = _difficulty.boss_density if boss 				else lerpf(_difficulty.start_density, _difficulty.max_density, progress)
+		if _rng.randf() >= density:
 			continue
 		_add_row(b, t, progress)
+
+
+## True si el beat cae en la fase del jefe (más densa, más muros móviles).
+func in_boss_phase(beat_value: float) -> bool:
+	return boss_start_beat >= 0.0 and beat_value >= boss_start_beat
 
 
 ## Cantidad de carriles que se pueden cambiar en `dt` segundos.
@@ -258,7 +271,7 @@ func _add_row(b: float, t: float, progress: float) -> void:
 	elif can_jump and shape_roll < ramp_end:
 		lanes = _fill_ramp_gate(lanes, before)
 	else:
-		lanes = _fill_blocks(lanes, progress, can_jump)
+		lanes = _fill_blocks(lanes, progress, can_jump, in_boss_phase(b))
 
 	var after: int = before & passable_mask(lanes, can_jump)
 	if after == 0:
@@ -332,8 +345,9 @@ func _jump_kind() -> int:
 	return Kind.LOW
 
 
-func _wall_kind() -> int:
-	return Kind.MOVER if _rng.randf() < _difficulty.mover_probability else Kind.WALL
+func _wall_kind(boss: bool = false) -> int:
+	var p: float = _difficulty.boss_mover_probability if boss else _difficulty.mover_probability
+	return Kind.MOVER if _rng.randf() < p else Kind.WALL
 
 
 ## Rampa obligatoria: muros en todos los carriles menos uno alcanzable, que tiene la rampa.
@@ -350,7 +364,7 @@ func _fill_ramp_gate(lanes: PackedInt32Array, reachable_before: int) -> PackedIn
 
 ## (Los Packed*Array se copian al pasarlos: los helpers devuelven el arreglo.)
 ## Bloques sueltos: 1 o 2 carriles (la probabilidad de 2 sube con la rampa), muros o bajos.
-func _fill_blocks(lanes: PackedInt32Array, progress: float, can_jump: bool) -> PackedInt32Array:
+func _fill_blocks(lanes: PackedInt32Array, progress: float, can_jump: bool, boss: bool) -> PackedInt32Array:
 	var blocked: int = 1
 	var double_p: float = lerpf(_difficulty.double_block_start, _difficulty.double_block_probability, progress)
 	if _rng.randf() < double_p:
@@ -367,7 +381,7 @@ func _fill_blocks(lanes: PackedInt32Array, progress: float, can_jump: bool) -> P
 		var lane: int = free_lanes[pick]
 		free_lanes.remove_at(pick)
 		var is_low: bool = can_jump and _rng.randf() < _difficulty.low_probability
-		lanes[lane] = _jump_kind() if is_low else _wall_kind()
+		lanes[lane] = _jump_kind() if is_low else _wall_kind(boss)
 	return lanes
 
 

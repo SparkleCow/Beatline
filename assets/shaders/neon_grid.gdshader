@@ -4,10 +4,14 @@ shader_type spatial;
 render_mode unshaded;
 
 global uniform float beat_pulse;
+global uniform vec2 world_bend;
+// Profundidad (vista) desde la que empieza a curvarse el mundo: el jugador no se curva.
+const float BEND_START = 12.0;
 
-uniform vec4 base_color : source_color = vec4(0.03, 0.0, 0.07, 1.0);
-uniform vec4 lane_color : source_color = vec4(0.1, 0.95, 1.0, 1.0);
-uniform vec4 cross_color : source_color = vec4(1.0, 0.16, 0.72, 1.0);
+// Colores del tema del nivel (los fija LevelTheme en tiempo de carga, no por frame).
+global uniform vec4 theme_floor;
+global uniform vec4 theme_lane;
+global uniform vec4 theme_cross;
 uniform float lane_width = 2.0;
 uniform float lane_count = 3.0;
 uniform float cross_spacing = 2.5;
@@ -18,6 +22,10 @@ varying vec3 local_pos;
 
 void vertex() {
 	local_pos = VERTEX;
+	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	float depth = max(-view_pos.z - BEND_START, 0.0);
+	view_pos.xy += world_bend * depth * depth;
+	POSITION = PROJECTION_MATRIX * view_pos;
 }
 
 float line(float coord, float spacing, float width) {
@@ -30,8 +38,8 @@ void fragment() {
 	float half_w = lane_width * lane_count * 0.5;
 	float lanes = line(local_pos.x + half_w, lane_width, line_width);
 	float cross = line(local_pos.z, cross_spacing, line_width * 0.6);
-	vec3 col = base_color.rgb;
-	col += cross_color.rgb * cross * (0.5 + beat_pulse * 1.5);
-	col += lane_color.rgb * lanes * glow;
+	vec3 col = theme_floor.rgb;
+	col += theme_cross.rgb * cross * (0.5 + beat_pulse * 1.5);
+	col += theme_lane.rgb * lanes * glow;
 	ALBEDO = col;
 }

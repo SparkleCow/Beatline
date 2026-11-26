@@ -33,11 +33,12 @@ func test_autopilot_survives_every_seed_tempo_and_difficulty() -> void:
 
 
 func test_autopilot_survives_fixed_stages() -> void:
-	# Los niveles fijos son duros, pero deben seguir siendo posibles.
+	# Los niveles estándar son duros (acelerones, saltos largos, jefe), pero deben ser posibles.
+	# Se juegan a su tempo real y a otros, por si cambia la pista.
 	for stage: LevelCatalog.Stage in LevelCatalog.stages():
 		_difficulty = stage.difficulty
-		for bpm: int in [120, 140, 165]:
-			var result: String = _play(stage.seed_value, float(bpm))
+		for bpm: float in [TrackLibrary.parse_bpm(stage.track + ".ogg"), 120.0, 165.0]:
+			var result: String = _play(stage.seed_value, bpm)
 			if result != "":
 				fail("%s bpm %d: %s" % [stage.title, bpm, result])
 	_difficulty = load(DIFFICULTY_PATHS[1]) as DifficultyConfig

@@ -183,10 +183,12 @@ func request_jump_release() -> void:
 
 
 ## Súper salto de rampa (conectado a ObstacleSpawner.ramp_hit vía GameManager).
-func launch_from_ramp() -> void:
+## `flight_beats` <= 0 usa GameConfig.ramp_jump_beats; los niveles con salto largo pasan más.
+func launch_from_ramp(flight_beats: float = 0.0) -> void:
 	if not alive:
 		return
-	var time: float = RhythmClock.time_of_beat(_game.ramp_jump_beats, 60.0 * _speed / _game.units_per_beat)
+	var beats: float = flight_beats if flight_beats > 0.0 else _game.ramp_jump_beats
+	var time: float = RhythmClock.time_of_beat(beats, 60.0 * _speed / _game.units_per_beat)
 	var gravity: float = 8.0 * _game.ramp_jump_height / (time * time)
 	var base: float = _last_y if _airborne else _ground_y
 	_airborne = true

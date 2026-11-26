@@ -1,8 +1,8 @@
 # Beatline
 
-Runner rítmico 3D por carriles para móvil. Avanzas solo por una pista de 3 carriles: desliza para cambiar de carril y toca para saltar; los obstáculos llegan al ritmo de la música. Cada día UTC hay **un nivel y una canción nuevos, iguales para todo el mundo**, generados por código desde una semilla basada en la fecha. Sin música con derechos de autor: todo el audio se sintetiza.
+Runner rítmico 3D por carriles para móvil. Avanzas solo por una pista neón de 5 carriles: desliza para cambiar de carril y toca para saltar; los obstáculos llegan al ritmo de la música. Hay **niveles estándar** de dificultad creciente (cada uno con su música, su estética y sus mecánicas: acelerones, curvas, saltos largos, jefe) y **un nivel diario** igual para todo el mundo, generado desde la fecha (se pueden jugar el de hoy y el de ayer). Sin música con derechos de autor.
 
-> Estado: **hito 1 — prototipo gris** (cubos grises + batería procedural). Ver [docs/ROADMAP.md](docs/ROADMAP.md).
+> Estado: prototipo jugable con 3 niveles estándar. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Requisitos
 - **Godot 4.7.2-stable** (estándar, no .NET): https://github.com/godotengine/godot/releases/tag/4.7.2-stable
@@ -19,6 +19,7 @@ Forzar una semilla o fecha (depuración), desde la terminal:
 ```bash
 godot --path . -- --seed=12345
 godot --path . -- --date=2026-12-31
+godot --path . -- --stage=2 --invencible   # arranca el nivel estándar 2 sin poder morir
 ```
 
 ## Verificar (headless)
@@ -33,16 +34,17 @@ godot --path . -- --date=2026-12-31
 project.godot
 scenes/          main.tscn, game.tscn, ui/hud.tscn
 scripts/
-  core/          game_manager, daily_seed, rhythm_clock, main
+  core/          game_manager, daily_seed, rhythm_clock, settings_store, main
   config/        clases Resource de configuración
-  level/         level_pattern, lane_track, obstacle_spawner, obstacle
+  level/         level_pattern, level_catalog, speed_profile, lane_track, obstacle_spawner, obstacle
   player/        player_controller, input_handler
-  audio/         music_generator, synth_voices, drum_pattern
-  ui/            hud, debug_overlay
+  audio/         music_generator, track_library, track_player, sfx_player, synth_voices
+  fx/            neon_fx, level_theme, boss, camera_rig, neon_palette
+  ui/            hud, main_menu, neon_theme, retro_window, retro_gif, segment_display, debug_overlay
 resources/       configuración .tres (juego, música, dificultad)
 assets/          audio/, fonts/, shaders/
 tests/           runner propio + test_*.gd
-tools/           godot.sh, verify.sh
+tools/           godot.sh, verify.sh, music/compose.py, art/generate_art.gd
 docs/            DECISIONES.md, ROADMAP.md
 ```
 

@@ -13,6 +13,12 @@ signal gems_changed(gems: int)
 ## Progreso 0..1 hacia la meta del nivel fijo (no se emite en niveles sin meta).
 signal goal_progress_changed(progress: float)
 signal debug_stats_changed(stats: Dictionary)
+## Cambió la velocidad del mundo (acelerón). `multiplier` = 1 a velocidad base.
+signal speed_changed(multiplier: float)
+## El nivel tiene jefe (true) o no; se emite al empezar cada partida.
+signal boss_enabled(on: bool)
+## Vida del jefe 0..1 durante su fase.
+signal boss_hp_changed(hp: float)
 signal debug_toggled
 
 enum State { MENU, PLAYING, DEAD }
@@ -30,6 +36,8 @@ const SKY_DISTANCE_MARGIN: float = 2.0
 const SKY_OVERSCAN: float = 1.4
 ## Alto/ancho del fondo (vertical 9:16 con margen).
 const SKY_ASPECT: float = 2.0
+## Depuración: `-- --invencible` desactiva choques y caídas (para revisar niveles con calma).
+const ARG_INVINCIBLE: String = "--invencible"
 
 @export var game_config: GameConfig
 @export var music_config: MusicConfig
@@ -46,7 +54,11 @@ var goal_beats: int = 0
 var _prepared: bool = false
 var _death_usec: int = 0
 var _last_debug_usec: int = 0
-var _speed: float = 14.0
+## Velocidad del mundo por tramos (acelerones); la distancia recorrida sale de aquí.
+var _profile: SpeedProfile
+var _last_multiplier: float = 1.0
+var _boss: Boss
+var _invincible: bool = false
 ## Pista .ogg activa (null = música procedural).
 var _track: TrackLibrary.Track = null
 var _bpm: float = 120.0
@@ -62,12 +74,14 @@ var _sky_material: ShaderMaterial
 @onready var _fx: NeonFx = $NeonFx
 @onready var _tracks: TrackPlayer = $TrackPlayer
 @onready var _sfx: SfxPlayer = $SfxPlayer
+@onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
 
 
 func _ready() -> void:
 	_load_default_configs()
 	_setup_camera()
 	_build_sky()
+	_build_boss()
 	_connect_signals()
 	# El mundo se prepara con el nivel del día para que se vea detrás del menú.
 	prepare(DailySeed.current_seed(), difficulty_config)
@@ -81,13 +95,13 @@ func prepare(new_seed: int, difficulty: DifficultyConfig) -> void:
 	difficulty_config = difficulty
 	if seed_changed:
 		_prepare_music(DailySeed.derive(seed_value, DailySeed.SALT_MUSIC))
-	_speed = game_config.scroll_speed(_bpm)
-	_track_node.setup(game_config, _bpm)
+	_profile = SpeedProfile.for_level(game_config, difficulty_config, _bpm)
+	_track_node.setup(game_config, _bpm, _profile)
 	_player.setup(game_config, _bpm)
 	_spawner.setup(game_config, difficulty_config, DailySeed.derive(seed_value, DailySeed.SALT_LEVEL), _bpm)
 	_camera.snap_to_base()
-	_fx.setup(_bpm, _speed, music_config.beats_per_bar)
-	SkyPresets.apply(_sky_material, seed_value)
+	_fx.setup(_bpm, _profile, music_config.beats_per_bar, difficulty_config.bend_sections)
+	_apply_theme(LevelTheme.theme_for(seed_value))
 	if seed_changed:
 		best_score = 0
 	_prepared = true
@@ -109,8 +123,10 @@ func go_to_menu() -> void:
 	_fx.calm()
 	_spawner.reset()
 	_player.reset()
+	_boss.reset()
 	_camera.snap_to_base()
 	_track_node.on_tick(0.0)
+	_fx.on_tick(0.0)
 	state = State.MENU
 
 
@@ -136,6 +152,12 @@ func start_run() -> void:
 	_camera.snap_to_base()
 	score = 0
 	gems = 0
+	_last_multiplier = 1.0
+	var theme: Dictionary = LevelTheme.theme_for(seed_value)
+	var palette: Array[Color] = LevelTheme.palette_of(theme)
+	var boss_start: float = difficulty_config.boss_start_beat() if goal_beats > 0 else -1.0
+	_boss.setup(_bpm, boss_start, float(goal_beats), palette[0], palette[1 % palette.size()])
+	boss_enabled.emit(_boss.enabled())
 	score_changed.emit(score)
 	gems_changed.emit(gems)
 	if goal_beats > 0:
@@ -178,7 +200,14 @@ func _connect_signals() -> void:
 	_player.moved.connect(_spawner.on_player_moved)
 	_player.moved.connect(_camera.on_player_moved)
 	_player.fell.connect(_end_run.bind(EndReason.FALL))
-	_player.ground_query = _spawner.ground_height_at
+	_invincible = OS.get_cmdline_user_args().has(ARG_INVINCIBLE)
+	if _invincible:
+		# Sin caídas: el vacío cuenta como pista (solo depuración).
+		_player.ground_query = func(x: float, t: float) -> float: return maxf(_spawner.ground_height_at(x, t), 0.0)
+	else:
+		_player.ground_query = _spawner.ground_height_at
+	_clock.tick.connect(_boss.on_tick)
+	_boss.hp_changed.connect(boss_hp_changed.emit)
 	_track_node.open_edge_query = _is_span_open
 	_spawner.player_hit.connect(_on_player_hit)
 	_spawner.ramp_hit.connect(_player.launch_from_ramp)
@@ -224,10 +253,14 @@ func _on_gem_collected(total: int) -> void:
 func _on_tick(song_time: float) -> void:
 	if state != State.PLAYING:
 		return  # La partida terminó en este mismo tick: el marcador ya quedó fijado.
-	var new_score: int = floori(maxf(song_time, 0.0) * _speed)
+	var new_score: int = floori(maxf(_profile.distance_at(song_time), 0.0))
 	if new_score != score:
 		score = new_score
 		score_changed.emit(score)
+	var multiplier: float = _profile.multiplier_at(song_time)
+	if multiplier != _last_multiplier:
+		_last_multiplier = multiplier
+		speed_changed.emit(multiplier)
 	var beat_value: float = RhythmClock.beat_at(song_time, _bpm)
 	# El borde solo se abre donde ya no se ven rieles (con margen).
 	_player.edges_open = _spawner.pattern.is_edge_open(beat_value)
@@ -250,6 +283,8 @@ func _on_player_hit(_lane: int, _kind: int) -> void:
 func _end_run(reason: EndReason) -> void:
 	if state != State.PLAYING:
 		return
+	if _invincible and reason != EndReason.CLEARED:
+		return
 	state = State.DEAD
 	_death_usec = Time.get_ticks_usec()
 	_clock.stop()
@@ -263,6 +298,7 @@ func _end_run(reason: EndReason) -> void:
 			_player.set_dead()
 			_sfx.play(SfxPlayer.Sfx.FALL)
 		EndReason.CLEARED:
+			_boss.defeat()
 			_sfx.play(SfxPlayer.Sfx.CLEAR)
 	best_score = maxi(best_score, score)
 	run_ended.emit(score, best_score, reason)
@@ -281,6 +317,7 @@ func _collect_debug_stats(song_time: float) -> Dictionary:
 		"latency_ms": _clock.current_latency() * MSEC_PER_SEC,
 		"clock_mode": RhythmClock.Mode.keys()[_clock.mode],
 		"obstacles": _spawner.active_count(),
+		"speed": _profile.multiplier_at(song_time),
 	}
 
 
@@ -305,6 +342,25 @@ func _build_sky() -> void:
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sky.position = Vector3(0.0, 0.0, -distance)
 	_camera.add_child(sky)
+
+
+## Jefe del nivel (solo visible en niveles con fase de jefe).
+func _build_boss() -> void:
+	_boss = Boss.new()
+	_boss.name = "Boss"
+	add_child(_boss)
+
+
+## Cielo, colores de pista, paleta de obstáculos y niebla del tema del nivel.
+func _apply_theme(theme: Dictionary) -> void:
+	LevelTheme.apply_sky(_sky_material, theme)
+	var world: Dictionary = LevelTheme.world_of(theme)
+	LevelTheme.apply_globals(world)
+	_track_node.apply_colors(world[&"rail"], world[&"arch_a"], world[&"arch_b"])
+	_spawner.apply_palette(LevelTheme.palette_of(theme))
+	_environment.background_color = world[&"background"]
+	_environment.fog_light_color = world[&"fog"]
+	_environment.fog_density = world[&"fog_density"]
 
 
 func _load_default_configs() -> void:

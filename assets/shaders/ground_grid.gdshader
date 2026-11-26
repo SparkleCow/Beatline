@@ -4,9 +4,12 @@ render_mode unshaded;
 
 global uniform float beat_pulse;
 global uniform float world_scroll;
+global uniform vec2 world_bend;
+// Profundidad (vista) desde la que empieza a curvarse el mundo: el jugador no se curva.
+const float BEND_START = 12.0;
 
-uniform vec4 base_color : source_color = vec4(0.04, 0.0, 0.08, 1.0);
-uniform vec4 line_color : source_color = vec4(0.62, 0.25, 1.0, 1.0);
+global uniform vec4 theme_ground;
+global uniform vec4 theme_ground_line;
 uniform float spacing = 4.0;
 uniform float line_width = 0.08;
 uniform float glow = 1.6;
@@ -15,6 +18,10 @@ varying vec3 world_pos;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	float depth = max(-view_pos.z - BEND_START, 0.0);
+	view_pos.xy += world_bend * depth * depth;
+	POSITION = PROJECTION_MATRIX * view_pos;
 }
 
 float line(float coord, float width) {
@@ -25,5 +32,5 @@ float line(float coord, float width) {
 
 void fragment() {
 	float g = max(line(world_pos.x, line_width), line(world_pos.z - world_scroll, line_width));
-	ALBEDO = base_color.rgb + line_color.rgb * g * glow * (1.0 + beat_pulse * 0.6);
+	ALBEDO = theme_ground.rgb + theme_ground_line.rgb * g * glow * (1.0 + beat_pulse * 0.6);
 }
