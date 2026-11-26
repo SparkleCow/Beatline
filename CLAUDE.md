@@ -3,7 +3,7 @@
 ## El juego
 Runner rítmico 3D por carriles para móvil (vertical). El jugador avanza solo por una pista de neón de 5 carriles: desliza izq/der para cambiar de carril y toca para saltar (toque = salto corto; deslizar arriba y mantener = salto alto). Hay huecos, plataformas elevadas, rampas, muros móviles, tramos sin riel y gemas. Los obstáculos llegan sincronizados con la música.
 
-- **Gancho:** nivel diario. Una semilla derivada de la fecha UTC genera el nivel **y** la música del día; todos juegan lo mismo ese día.
+- **Gancho:** nivel diario (en el menú solo se pueden jugar hoy y ayer). Una semilla derivada de la fecha UTC genera el nivel **y** la música del día; todos juegan lo mismo ese día.
 - **Música procedural:** generada por código desde la semilla (bombo, caja, hi-hat, bajo, melodía; pentatónica / menor natural; 110–140 BPM). Cero música con derechos.
 - **Estética (hito 3):** geométrica, neón sobre oscuro, glow, partículas, solo primitivas generadas por código.
 - **Monetización (hito 6, NO antes):** rewarded para revivir, intersticial máx. cada 3–4 muertes, compra única sin anuncios.
@@ -21,7 +21,7 @@ Runner rítmico 3D por carriles para móvil (vertical). El jugador avanza solo p
 | `scenes/` | `main.tscn` (raíz), `game.tscn` (mundo 3D y sistemas), `ui/hud.tscn` |
 | `scripts/core/` | `game_manager` (orquesta y cablea señales), `daily_seed`, `rhythm_clock`, `main` |
 | `scripts/config/` | Clases `Resource` de configuración (`GameConfig`, `MusicConfig`, `DifficultyConfig`) |
-| `scripts/level/` | `level_pattern` (lógica pura del nivel), `obstacle_spawner`, `obstacle`, `lane_track`, `level_catalog` (niveles fijos) |
+| `scripts/level/` | `level_pattern` (lógica pura del nivel), `obstacle_spawner`, `obstacle`, `lane_track`, `level_catalog` (niveles fijos, hoy sin uso en el menú) |
 | `scripts/player/` | `player_controller`, `input_handler` |
 | `scripts/audio/` | `music_generator`, `synth_voices`, `drum_pattern`, `track_library` + `track_player` (pistas .ogg), `sfx_player` |
 | `scripts/fx/` | `neon_fx` (pulso de shaders), `camera_rig` (cámara estable), `neon_palette` |

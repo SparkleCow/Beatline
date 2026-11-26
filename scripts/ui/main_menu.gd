@@ -1,17 +1,15 @@
 class_name MainMenu
 extends Control
-## Menú principal Y2K: JUGAR, selector de nivel (hoy / días anteriores / aleatorio /
-## niveles fijos), dificultad y opciones (volumen, efectos, depuración). Por código.
+## Menú principal Y2K: JUGAR, selector de nivel (solo hoy y ayer), dificultad y
+## opciones (volumen, efectos, depuración). Por código.
 ## Solo emite señales; main.gd las conecta con el juego.
 
 ## `goal_beats` > 0 = nivel fijo con meta; 0 = partida sin fin.
 signal play_requested(seed_value: int, difficulty: DifficultyConfig, goal_beats: int)
 signal settings_changed
 
-## Cuántos días hacia atrás se pueden jugar.
-const MAX_DAYS_BACK: int = 30
-## Valor del selector de nivel que significa "aleatorio".
-const LEVEL_RANDOM: int = MAX_DAYS_BACK + 1
+## Cuántos días hacia atrás se pueden jugar: solo hoy (0) y ayer (1).
+const MAX_DAYS_BACK: int = 1
 const MONTHS: Array[String] = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"]
 const SCREEN_MARGIN: int = 70
 const SPACING: int = 28
@@ -20,7 +18,6 @@ const BUTTON_HEIGHT: float = 120.0
 const ARROW_WIDTH: float = 120.0
 const TITLE_SIZE: int = 150
 const GIF_SIDE: float = 110.0
-const FIXED_DIFFICULTY_TEXT: String = "FIJA · DURA"
 const SUBTITLE_SIZE: int = 36
 const OPTIONS_TITLE_SIZE: int = 80
 const PLAY_FONT_SIZE: int = 80
@@ -35,7 +32,6 @@ const MSEC_PER_MIN: float = 60000.0
 var _settings: SettingsStore
 var _difficulties: Array[DifficultyConfig] = []
 var _level_choice: int = 0
-var _random_seed: int = 0
 var _selected_bpm: float = 120.0
 
 var _main_page: VBoxContainer
@@ -47,14 +43,12 @@ var _difficulty_label: Label
 var _info_label: Label
 var _volume_slider: HSlider
 var _sfx_slider: HSlider
-var _stages: Array[LevelCatalog.Stage] = []
 var _debug_check: CheckButton
 
 
 func setup(settings: SettingsStore, difficulties: Array[DifficultyConfig]) -> void:
 	_settings = settings
 	_difficulties = difficulties
-	_stages = LevelCatalog.stages()
 	_settings.difficulty_index = clampi(_settings.difficulty_index, 0, _difficulties.size() - 1)
 	theme = NeonTheme.build()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -221,67 +215,38 @@ func _selector(parent: Container, on_step: Callable) -> Label:
 	return label
 
 
-## Los niveles fijos ocupan los índices más altos, en orden inverso: así ▶ desde HOY
-## recorre NIVEL 1, 2, 3... y ◀ sigue yendo hacia días anteriores.
+## Días jugables: 0 = hoy, 1 = ayer.
 func _choice_count() -> int:
-	return LEVEL_RANDOM + 1 + _stages.size()
-
-
-func _selected_stage() -> LevelCatalog.Stage:
-	if _level_choice <= LEVEL_RANDOM:
-		return null
-	return _stages[_choice_count() - 1 - _level_choice]
+	return MAX_DAYS_BACK + 1
 
 
 func _selected_seed() -> int:
-	var stage: LevelCatalog.Stage = _selected_stage()
-	if stage != null:
-		return stage.seed_value
-	if _level_choice == LEVEL_RANDOM:
-		return _random_seed
 	if _level_choice == 0:
 		return DailySeed.current_seed()
 	return DailySeed.seed_for_days_ago(_level_choice)
 
 
 func _level_text() -> String:
-	var stage: LevelCatalog.Stage = _selected_stage()
-	if stage != null:
-		return "%d · %s" % [_stages.find(stage) + 1, stage.title]
-	if _level_choice == LEVEL_RANDOM:
-		return "ALEATORIO"
 	var d: Dictionary = DailySeed.utc_date_days_ago(_level_choice)
 	var date: String = "%02d %s" % [int(d["day"]), MONTHS[int(d["month"]) - 1]]
-	if _level_choice == 0:
-		return "HOY · " + date
-	if _level_choice == 1:
-		return "AYER · " + date
-	return date
+	return ("HOY · " if _level_choice == 0 else "AYER · ") + date
 
 
 func _refresh() -> void:
 	_level_label.text = _level_text()
-	var stage: LevelCatalog.Stage = _selected_stage()
-	_difficulty_label.text = FIXED_DIFFICULTY_TEXT if stage != null \
-			else _difficulties[_settings.difficulty_index].display_name.to_upper()
+	_difficulty_label.text = _difficulties[_settings.difficulty_index].display_name.to_upper()
 	var seed_value: int = _selected_seed()
 	_selected_bpm = GameManager.bpm_for_seed(seed_value, load("res://resources/music_config.tres") as MusicConfig)
-	if stage != null:
-		_info_label.text = "♪ %d BPM  ·  meta: %d compases" % [_selected_bpm, stage.goal_bars]
-	else:
-		_info_label.text = "♪ %d BPM  ·  semilla %d" % [_selected_bpm, seed_value]
+	_info_label.text = "♪ %d BPM  ·  semilla %d" % [_selected_bpm, seed_value]
 
 
 func _on_level_step(direction: int) -> void:
+	# ◀ va hacia atrás en el tiempo (ayer), ▶ hacia hoy; da la vuelta.
 	_level_choice = posmod(_level_choice - direction, _choice_count())
-	if _level_choice == LEVEL_RANDOM:
-		_random_seed = randi()
 	_refresh()
 
 
 func _on_difficulty_step(direction: int) -> void:
-	if _selected_stage() != null:
-		return  # Los niveles fijos traen su propia dificultad.
 	_settings.difficulty_index = posmod(_settings.difficulty_index + direction, _difficulties.size())
 	settings_changed.emit()
 	_refresh()
@@ -289,11 +254,7 @@ func _on_difficulty_step(direction: int) -> void:
 
 func _on_play() -> void:
 	visible = false
-	var stage: LevelCatalog.Stage = _selected_stage()
-	if stage != null:
-		play_requested.emit(stage.seed_value, stage.difficulty, stage.goal_beats())
-	else:
-		play_requested.emit(_selected_seed(), _difficulties[_settings.difficulty_index], 0)
+	play_requested.emit(_selected_seed(), _difficulties[_settings.difficulty_index], 0)
 
 
 func _show_options() -> void:

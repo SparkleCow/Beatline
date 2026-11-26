@@ -105,3 +105,9 @@ Pedido del dueño: quitar el latido de cámara, más mecánicas y dificultad sin
 - **Pistas CC0 de OpenGameArt añadidas** (Darkness Road y su remake, 165 BPM, de MintoDog; Glutton, 120 BPM, de Kistol). Créditos en `assets/audio/music/CREDITS.md`. El BPM se comprobó con un detector de tempo y la duración da compases exactos. Cada nivel fijo tiene su pista (`TrackLibrary.assign`).
 - **Fondos variados** (`SkyPresets`): 5 variantes del shader del cielo (paleta, sol/eclipse/sin astro, aurora, densidad de estrellas) elegidas por semilla; los niveles fijos tienen la suya.
 - **Cuentas de Google: no se implementó OAuth.** Publicar no lo requiere. Logros/ranking/guardado en la nube van con Google Play Games Services (plugin Android + configuración en Play Console), que es trabajo del hito 7 y necesita aprobar un plugin.
+
+## 2026-11-26 — Solo hoy y ayer
+Pedido del dueño: no acumular cientos de niveles jugables.
+- **El selector de nivel solo ofrece HOY y AYER** (`MainMenu.MAX_DAYS_BACK = 1`). Se quitaron del menú los días anteriores (antes 30), ALEATORIO y los niveles fijos. — Mantiene el gancho diario: el nivel de ayer da un margen a quien se lo perdió por zona horaria, y nada más.
+- **`LevelCatalog` se conserva en el código** (lo usan los tests del piloto automático y de mecánicas), pero ya no es accesible desde el juego. Borrarlo o reactivarlo es decisión del dueño.
+- Los argumentos de depuración `--seed` y `--date` siguen funcionando (solo para desarrollo).
