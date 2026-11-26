@@ -19,6 +19,9 @@ signal speed_changed(multiplier: float)
 signal boss_enabled(on: bool)
 ## Vida del jefe 0..1 durante su fase.
 signal boss_hp_changed(hp: float)
+## Resumen de la partida terminada (para misiones, gemas y récords; ver PlayerProgress):
+## distance, gems, jumps, lane_changes, ramps, bars, reason, cleared, seed, invincible.
+signal run_finished(summary: Dictionary)
 signal debug_toggled
 
 enum State { MENU, PLAYING, DEAD }
@@ -59,6 +62,11 @@ var _profile: SpeedProfile
 var _last_multiplier: float = 1.0
 var _boss: Boss
 var _invincible: bool = false
+## Contadores de la partida en curso (para las misiones).
+var _jumps: int = 0
+var _lane_changes: int = 0
+var _ramps: int = 0
+var _last_song_time: float = 0.0
 ## Pista .ogg activa (null = música procedural).
 var _track: TrackLibrary.Track = null
 var _bpm: float = 120.0
@@ -152,6 +160,10 @@ func start_run() -> void:
 	_camera.snap_to_base()
 	score = 0
 	gems = 0
+	_jumps = 0
+	_lane_changes = 0
+	_ramps = 0
+	_last_song_time = 0.0
 	_last_multiplier = 1.0
 	var theme: Dictionary = LevelTheme.theme_for(seed_value)
 	var palette: Array[Color] = LevelTheme.palette_of(theme)
@@ -222,6 +234,10 @@ func _connect_signals() -> void:
 	_player.launched.connect(_sfx.play_ramp)
 	_spawner.gem_collected.connect(_sfx.play_gem)
 	_input.debug_toggled.connect(debug_toggled.emit)
+	# Contadores para las misiones.
+	_player.jumped.connect(func() -> void: _jumps += 1)
+	_player.lane_changed.connect(func(_lane: int) -> void: _lane_changes += 1)
+	_player.launched.connect(func() -> void: _ramps += 1)
 
 
 func _on_jump_requested() -> void:
@@ -253,6 +269,7 @@ func _on_gem_collected(total: int) -> void:
 func _on_tick(song_time: float) -> void:
 	if state != State.PLAYING:
 		return  # La partida terminó en este mismo tick: el marcador ya quedó fijado.
+	_last_song_time = song_time
 	var new_score: int = floori(maxf(_profile.distance_at(song_time), 0.0))
 	if new_score != score:
 		score = new_score
@@ -302,6 +319,17 @@ func _end_run(reason: EndReason) -> void:
 			_sfx.play(SfxPlayer.Sfx.CLEAR)
 	best_score = maxi(best_score, score)
 	run_ended.emit(score, best_score, reason)
+	run_finished.emit({
+		&"distance": score, &"gems": gems, &"jumps": _jumps, &"lane_changes": _lane_changes,
+		&"ramps": _ramps, &"reason": reason, &"cleared": reason == EndReason.CLEARED,
+		&"bars": floori(RhythmClock.beat_at(maxf(_last_song_time, 0.0), _bpm) / float(music_config.beats_per_bar)),
+		&"seed": seed_value, &"invincible": _invincible,
+	})
+
+
+## Viste al cubo con los cosméticos equipados.
+func set_cosmetics(hat: Cosmetics.Item, skin: Cosmetics.Item, trail: Cosmetics.Item) -> void:
+	_player.set_cosmetics(hat, skin, trail)
 
 
 func _collect_debug_stats(song_time: float) -> Dictionary:

@@ -44,6 +44,7 @@ const SPEED_FLASH_TIME: float = 1.2
 const SPEED_FONT_SIZE: int = 72
 const SPEED_UP_TEXT: String = "▲ VELOCIDAD x%.2f"
 const SPEED_NORMAL_TEXT: String = "▼ VELOCIDAD NORMAL"
+const REWARDS_SIZE: int = 32
 
 var _top_bar: Control
 var _distance: SegmentDisplay
@@ -54,6 +55,7 @@ var _dialog: RetroWindow
 var _headline: Label
 var _detail: Label
 var _stats: Label
+var _rewards: Label
 var _gems: int = 0
 var _goal_enabled: bool = false
 var _boss_box: VBoxContainer
@@ -147,7 +149,27 @@ func on_run_ended(score: int, best: int, reason: int) -> void:
 	_headline.add_theme_color_override(&"font_color", END_COLORS[index])
 	_detail.text = END_DETAILS[index]
 	_stats.text = STATS_TEXT % [score, best, _gems]
+	_rewards.text = ""
 	_dialog.visible = true
+
+
+## Lo ganado en la partida (PlayerProgress.apply_run): récord, gemas, misiones, cofre.
+## El "a X m de tu récord" es a propósito: dan ganas de otro intento.
+func show_rewards(result: Dictionary, distance: int) -> void:
+	var lines := PackedStringArray()
+	var best: int = int(result.get(&"best", 0))
+	if bool(result.get(&"record", false)):
+		lines.append("★ ¡NUEVO RÉCORD! ★")
+	elif best > distance:
+		lines.append("a %d m de tu récord (%d m)" % [best - distance, best])
+	if int(result.get(&"gems", 0)) > 0:
+		lines.append("+%d◆ al bolsillo" % int(result[&"gems"]))
+	for text: String in result.get(&"missions", PackedStringArray()):
+		lines.append("✓ MISIÓN: " + text)
+	if int(result.get(&"chest", 0)) > 0:
+		lines.append("✦ COFRE DIARIO +%d◆ ✦" % int(result[&"chest"]))
+	_stats.text = STATS_TEXT % [distance, maxi(best, distance), _gems]
+	_rewards.text = "\n".join(lines)
 
 
 func on_debug_stats_changed(stats: Dictionary) -> void:
@@ -283,6 +305,9 @@ func _build_dialog() -> void:
 	_dialog.body.add_child(_headline)
 	_dialog.body.add_child(_detail)
 	_dialog.body.add_child(_stats)
+	_rewards = NeonTheme.title_label("", REWARDS_SIZE, Color(1.0, 0.9, 0.2), Color.BLACK, 4)
+	_rewards.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialog.body.add_child(_rewards)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override(&"separation", SPACING * 2)

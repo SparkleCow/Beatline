@@ -81,6 +81,7 @@ var _spin_t0: float = 0.0
 var _spin_time: float = 0.0
 var _land_time: float = -INF
 var _mesh_instance: MeshInstance3D
+var _hat: Node3D
 var _trail: CPUParticles3D
 var _burst: CPUParticles3D
 var _dust: CPUParticles3D
@@ -366,6 +367,22 @@ static func _shrink_curve() -> Curve:
 	curve.add_point(Vector2(0.0, 1.0))
 	curve.add_point(Vector2(1.0, 0.0))
 	return curve
+
+
+## Viste al cubo: gorro (cuelga del cuerpo y gira con él), color de aristas y de estela.
+func set_cosmetics(hat: Cosmetics.Item, skin: Cosmetics.Item, trail: Cosmetics.Item) -> void:
+	if _mesh_instance == null:
+		return
+	if _hat != null:
+		_hat.queue_free()
+		_hat = null
+	_hat = HatBuilder.build(hat, _game.player_size)
+	if _hat != null:
+		_mesh_instance.add_child(_hat)
+	if skin != null:
+		(_mesh_instance.material_override as ShaderMaterial).set_shader_parameter(&"edge_color", skin.color)
+	if trail != null:
+		((_trail.mesh as BoxMesh).material as ShaderMaterial).set_shader_parameter(&"color", trail.color)
 
 
 func _build_mesh() -> void:

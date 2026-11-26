@@ -26,7 +26,8 @@ Runner rítmico 3D por carriles para móvil (vertical). El jugador avanza solo p
 | `scripts/player/` | `player_controller`, `input_handler` |
 | `scripts/audio/` | `music_generator`, `synth_voices`, `drum_pattern`, `track_library` + `track_player` (pistas .ogg), `sfx_player` |
 | `scripts/fx/` | `neon_fx` (pulso, scroll y curvas como globales de shader), `level_theme` (cielo, pista, niebla y paleta por nivel), `boss` (mini jefe), `camera_rig` (cámara estable), `neon_palette` |
-| `scripts/ui/` | `hud`, `main_menu`, `neon_theme`, `retro_window`, `segment_display`, `retro_gif`, `debug_overlay` |
+| `scripts/meta/` | Progresión: `player_progress` (gemas, récords, racha, misiones; `user://progress.cfg`), `daily_missions`, `cosmetics` (catálogo), `hat_builder` (gorros con primitivas) |
+| `scripts/ui/` | `hud`, `main_menu`, `neon_theme`, `retro_window`, `segment_display`, `retro_gif`, `debug_overlay`, `missions_page`, `locker_page`, `cosmetic_preview` |
 | `resources/` | Instancias `.tres` de configuración (tempos, escalas, dificultad, pista) |
 | `assets/` | `audio/music/` (pistas `nombre_<BPM>bpm.ogg`), `sprites/` (tiras PNG para `RetroGif`), `fonts/`, `shaders/` |
 | `tests/` | Runner propio (`run_tests.gd`) + `test_*.gd` |

@@ -124,3 +124,14 @@ Pedido del dueño: unos 10 niveles estándar como base del juego (por ahora 3, s
 - **Pistas nuevas originales** con `compose.py` (voces nuevas: coro con formantes, campanas de vidrio, estática, lluvia), en el *estilo* frío/oscuro pedido sin usar material de TR/ST. Convertidas a .ogg con ffmpeg (instalado con winget en este PC). Cada nivel tiene la suya (test).
 - **Depuración:** `--stage=N` arranca un nivel y `--invencible` desactiva choques y caídas. Con `--write-movie` se graba un nivel sin jugarlo (así se revisó el look).
 - **Arreglo:** `TrackPlayer` suelta la pista al salir del árbol (quedaba un .ogg vivo al cerrar el juego).
+
+## 2026-11-26 — Progresión para que vuelvan a jugar
+Pedido del dueño: ranking (online, pero más adelante: irá a la App Store → Game Center), ítems, gorros para el cubo, misiones diarias "bien adictivas".
+- **Todo local por ahora** (`PlayerProgress` en `user://progress.cfg`, aparte de las preferencias). — Sin servidor ni plugins; el ranking online queda para el build de iOS.
+- **Gemas como moneda:** las de cada partida se suman al bolsillo también al morir (cada intento suma algo).
+- **3 misiones diarias iguales para todos**, elegidas con la fecha (mismo hash que el nivel diario). Acumulables (saltos, gemas, distancia total...) o de una partida (mejor intento). Pagan solas al terminar la partida; completar las 3 abre un cofre de 60◆. Metas más altas pagan más.
+- **Racha diaria** al abrir el juego: 10→100◆ por día seguido; saltarse un día la reinicia. La corona de fuego solo se consigue con 7 días seguidos (escasez + compromiso).
+- **Armario:** 12 gorros (con primitivas, cuelgan del cuerpo del cubo y giran con él), 7 skins y 6 estelas. Precios de 40 a 500◆; algunos solo por logro (racha 7, vencer a KERNEL, 10 misiones, todos los niveles) para tener metas a largo plazo.
+- **Récord persistente por nivel** y aviso al morir "a X m de tu récord": el casi-lo-logro es el gancho del "una más".
+- **Las partidas con `--invencible` no dan nada** (es depuración).
+- Se descartó por ahora el nivel de jugador/XP: con racha, misiones y armario alcanza para la primera versión.

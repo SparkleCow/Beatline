@@ -7,6 +7,8 @@ extends Control
 ## `goal_beats` > 0 = nivel fijo con meta; 0 = partida sin fin.
 signal play_requested(seed_value: int, difficulty: DifficultyConfig, goal_beats: int)
 signal settings_changed
+## Se compró o equipó un cosmético (main guarda y viste al cubo).
+signal cosmetics_changed
 
 ## Cuántos días hacia atrás se pueden jugar: solo hoy (0) y ayer (1).
 const MAX_DAYS_BACK: int = 1
@@ -33,6 +35,10 @@ const DIM_COLOR: Color = Color(0.0, 0.0, 0.05, 0.45)
 const TITLE_PULSE: float = 0.06
 const PULSE_DECAY: float = 5.0
 const MSEC_PER_MIN: float = 60000.0
+const WALLET_SIZE: int = 40
+const NOTICE_TITLE_SIZE: int = 56
+const NOTICE_TEXT_SIZE: int = 34
+const NOTICE_WIDTH: float = 820.0
 
 var _settings: SettingsStore
 var _difficulties: Array[DifficultyConfig] = []
@@ -50,10 +56,20 @@ var _volume_slider: HSlider
 var _sfx_slider: HSlider
 var _debug_check: CheckButton
 var _stages: Array[LevelCatalog.Stage] = []
+var _progress: PlayerProgress
+var _wallet_label: Label
+var _missions_page: MissionsPage
+var _locker_page: LockerPage
+var _notice: RetroWindow
+var _notice_title: Label
+var _notice_text: Label
+## Avisos pendientes (título, texto): se muestran de a uno.
+var _notices: Array[PackedStringArray] = []
 
 
-func setup(settings: SettingsStore, difficulties: Array[DifficultyConfig]) -> void:
+func setup(settings: SettingsStore, difficulties: Array[DifficultyConfig], progress: PlayerProgress) -> void:
 	_settings = settings
+	_progress = progress
 	_difficulties = difficulties
 	_stages = LevelCatalog.stages()
 	_settings.difficulty_index = clampi(_settings.difficulty_index, 0, _difficulties.size() - 1)
@@ -68,7 +84,9 @@ func show_menu() -> void:
 	visible = true
 	_main_page.visible = true
 	_options_page.visible = false
-	_refresh()  # Puede haber un nivel recién superado.
+	_missions_page.visible = false
+	_locker_page.visible = false
+	_refresh()  # Puede haber un nivel recién superado o gemas nuevas.
 	_play_button.grab_focus()
 
 
@@ -99,6 +117,8 @@ func _build() -> void:
 	_main_page.add_child(_title)
 	_main_page.add_child(NeonTheme.title_label("✦ un nivel nuevo cada día ✦", SUBTITLE_SIZE,
 			NeonPalette.CYAN, NeonPalette.PURPLE, 6))
+	_wallet_label = NeonTheme.title_label("", WALLET_SIZE, Color(1.0, 0.9, 0.2), Color.BLACK, 6)
+	_main_page.add_child(_wallet_label)
 	_main_page.add_child(_gif_row())
 	_main_page.add_child(_spacer())
 
@@ -119,6 +139,17 @@ func _build() -> void:
 	panel.add_child(_caption("DIFICULTAD"))
 	_difficulty_label = _selector(panel, _on_difficulty_step)
 
+	var meta_row := HBoxContainer.new()
+	meta_row.add_theme_constant_override(&"separation", SPACING)
+	var missions_button: Button = _button("MISIONES", BUTTON_HEIGHT)
+	missions_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	missions_button.pressed.connect(_show_page.bind(1))
+	var locker_button: Button = _button("ARMARIO", BUTTON_HEIGHT)
+	locker_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	locker_button.pressed.connect(_show_page.bind(2))
+	meta_row.add_child(missions_button)
+	meta_row.add_child(locker_button)
+	panel.add_child(meta_row)
 	var options_button: Button = _button("OPCIONES", BUTTON_HEIGHT)
 	options_button.pressed.connect(_show_options)
 	panel.add_child(options_button)
@@ -156,6 +187,74 @@ func _build() -> void:
 	var back: Button = _button("◀  VOLVER", BUTTON_HEIGHT)
 	back.pressed.connect(show_menu)
 	_options_page.add_child(back)
+
+	# --- Misiones y armario ---
+	_missions_page = MissionsPage.new()
+	_place_page(_missions_page)
+	_missions_page.setup(_progress)
+	_missions_page.back_requested.connect(show_menu)
+	_locker_page = LockerPage.new()
+	_place_page(_locker_page)
+	_locker_page.setup(_progress)
+	_locker_page.back_requested.connect(show_menu)
+	_locker_page.cosmetics_changed.connect(cosmetics_changed.emit)
+	_build_notice()
+
+
+func _place_page(page: VBoxContainer) -> void:
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	page.offset_left = SCREEN_MARGIN
+	page.offset_right = -SCREEN_MARGIN
+	page.offset_top = SCREEN_MARGIN
+	page.offset_bottom = -SCREEN_MARGIN
+	page.visible = false
+	add_child(page)
+
+
+## 1 = misiones, 2 = armario.
+func _show_page(which: int) -> void:
+	_main_page.visible = false
+	_missions_page.visible = which == 1
+	_locker_page.visible = which == 2
+	if which == 1:
+		_missions_page.refresh()
+	else:
+		_locker_page.refresh()
+
+
+## Aviso emergente (racha, desbloqueos). Si ya hay uno abierto, espera su turno.
+func show_notice(title: String, text: String) -> void:
+	_notices.append(PackedStringArray([title, text]))
+	if not _notice.visible:
+		_next_notice()
+
+
+func _next_notice() -> void:
+	if _notices.is_empty():
+		_notice.visible = false
+		return
+	var n: PackedStringArray = _notices.pop_front()
+	_notice_title.text = n[0]
+	_notice_text.text = n[1]
+	_notice.visible = true
+
+
+func _build_notice() -> void:
+	_notice = RetroWindow.create("premio.exe", NeonPalette.ORANGE)
+	_notice.custom_minimum_size.x = NOTICE_WIDTH
+	_notice.set_anchors_preset(Control.PRESET_CENTER)
+	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_notice.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_notice_title = NeonTheme.title_label("", NOTICE_TITLE_SIZE, NeonPalette.ORANGE, Color.BLACK, 8)
+	_notice_text = NeonTheme.title_label("", NOTICE_TEXT_SIZE, Color(1.0, 0.9, 0.2), Color.BLACK, 4)
+	_notice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice.body.add_child(_notice_title)
+	_notice.body.add_child(_notice_text)
+	var ok: Button = _button("¡GENIAL!", BUTTON_HEIGHT)
+	ok.pressed.connect(_next_notice)
+	_notice.body.add_child(ok)
+	_notice.visible = false
+	add_child(_notice)
 
 
 func _page() -> VBoxContainer:
@@ -261,6 +360,7 @@ func _stars(index: int) -> String:
 func _refresh() -> void:
 	if _level_label == null:
 		return
+	_wallet_label.text = "◆ %d     RACHA %d" % [_progress.gems, _progress.streak]
 	_level_label.text = _level_text()
 	var stage: LevelCatalog.Stage = _selected_stage()
 	var seed_value: int = _selected_seed()

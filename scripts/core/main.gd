@@ -10,6 +10,7 @@ const DIFFICULTIES: Array[DifficultyConfig] = [
 const ARG_STAGE: String = "--stage="
 
 var _settings: SettingsStore
+var _progress: PlayerProgress
 ## Nivel estándar en juego (-1 = nivel del día).
 var _stage_index: int = -1
 
@@ -20,6 +21,7 @@ var _stage_index: int = -1
 
 func _ready() -> void:
 	_settings = SettingsStore.load_or_default()
+	_progress = PlayerProgress.load_from()
 	_apply_settings()
 	_game.run_started.connect(_hud.on_run_started)
 	_game.score_changed.connect(_hud.on_score_changed)
@@ -32,11 +34,15 @@ func _ready() -> void:
 	_game.boss_enabled.connect(_hud.on_boss_enabled)
 	_game.boss_hp_changed.connect(_hud.on_boss_hp_changed)
 	_game.run_ended.connect(_on_run_ended)
+	_game.run_finished.connect(_on_run_finished)
+	_menu.cosmetics_changed.connect(_on_cosmetics_changed)
 	_hud.retry_requested.connect(_game.retry)
 	_hud.menu_requested.connect(_on_menu_requested)
 	_menu.play_requested.connect(_on_play_requested)
 	_menu.settings_changed.connect(_on_settings_changed)
-	_menu.setup(_settings, DIFFICULTIES)
+	_menu.setup(_settings, DIFFICULTIES, _progress)
+	_apply_cosmetics()
+	_welcome_back()
 	_autostart_from_args()
 
 
@@ -66,6 +72,43 @@ func _on_run_ended(_score: int, _best: int, reason: int) -> void:
 	if reason == GameManager.EndReason.CLEARED and _stage_index >= 0:
 		_settings.mark_cleared(LevelCatalog.stages()[_stage_index].title)
 		_settings.save()
+
+
+## Premio de racha al abrir el juego en un día nuevo.
+func _welcome_back() -> void:
+	var reward: int = _progress.register_day(PlayerProgress.today_index())
+	_progress.save_to()
+	if reward > 0:
+		_menu.show_notice("RACHA: %d %s" % [_progress.streak, "DÍA" if _progress.streak == 1 else "DÍAS"],
+				"+%d◆ por volver\nmañana: +%d◆" % [reward, _progress.next_streak_reward()])
+	_menu.show_menu()
+
+
+## Gemas, misiones, récord y logros de la partida que terminó.
+func _on_run_finished(summary: Dictionary) -> void:
+	var stage: LevelCatalog.Stage = LevelCatalog.stages()[_stage_index] if _stage_index >= 0 else null
+	summary[&"stage"] = _stage_index
+	summary[&"boss"] = stage != null and stage.has_boss()
+	summary[&"is_today"] = stage == null and int(summary[&"seed"]) == DailySeed.current_seed()
+	summary[&"stages_cleared"] = _settings.cleared_stages.size()
+	var key: String = PlayerProgress.record_key(stage.title if stage != null else "", int(summary[&"seed"]))
+	var result: Dictionary = _progress.apply_run(summary, PlayerProgress.today_index(), key)
+	_progress.save_to()
+	_hud.show_rewards(result, int(summary[&"distance"]))
+	for id: String in result[&"unlocked"]:
+		var item: Cosmetics.Item = Cosmetics.find(id)
+		if item != null:
+			_menu.show_notice("¡DESBLOQUEADO!", "%s\nya está en tu armario" % item.title)
+
+
+func _on_cosmetics_changed() -> void:
+	_progress.save_to()
+	_apply_cosmetics()
+
+
+func _apply_cosmetics() -> void:
+	_game.set_cosmetics(_progress.equipped_item(Cosmetics.Slot.HAT),
+			_progress.equipped_item(Cosmetics.Slot.SKIN), _progress.equipped_item(Cosmetics.Slot.TRAIL))
 
 
 func _on_menu_requested() -> void:
