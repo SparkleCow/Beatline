@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GameConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/game_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+lane_count = 5
+units_per_beat = 8.0
+gap_short_length = 2.6
+gap_long_length = 6.2
+platform_size = Vector3(1.9, 1.2, 8)
+obstacle_pool_size = 120
+camera_offset = Vector3(0, 6.2, 8.6)
+camera_look_ahead = 11.0
