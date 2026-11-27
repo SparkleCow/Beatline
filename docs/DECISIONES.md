@@ -135,3 +135,13 @@ Pedido del dueño: ranking (online, pero más adelante: irá a la App Store → 
 - **Récord persistente por nivel** y aviso al morir "a X m de tu récord": el casi-lo-logro es el gancho del "una más".
 - **Las partidas con `--invencible` no dan nada** (es depuración).
 - Se descartó por ahora el nivel de jugador/XP: con racha, misiones y armario alcanza para la primera versión.
+
+## 2026-11-27 — Niveles hardcore 4–6, prensas, espejo y más jefes
+Pedido del dueño: 3 niveles más hardcore, más ítems y diseños, otras canciones, más jefes y una o dos mecánicas nuevas (luego se combinan).
+- **3 niveles HARDCORE** con pista, tema y jefe propios: NEON_SIGIL.EXE (142 BPM, monolitos con runas, jefe GEMINI: dos núcleos unidos por un rayo), CHROME_HEART.SYS (156 BPM, brillante, agujas de cromo, jefe OUROBOROS: serpiente) y VOID_CATHEDRAL.DLL (170 BPM, negro y blanco, torres de servidores, jefe VOID.EYE: ojo cuya pupila sigue al jugador). Pistas originales con voces nuevas en `compose.py` (bajo ácido, supersaw).
+- **Prensas** (`CRUSHER` / `CRUSHER_OPEN`): pistones que bombean al ritmo. Las sólidas están abajo en los tiempos respecto a su llegada (llegan abajo = muro); las señuelo, en los medios tiempos (llegan arriba = libres). Hay que leer el ritmo. Para el camino garantizado cuentan como muro / vacío; la ventana "abajo" (±0,2 beat) cubre de sobra el cruce con el jugador. Los sorteos solo ocurren si la probabilidad es > 0: los niveles anteriores generan exactamente lo mismo.
+- **ESPEJO**: tramos de 2 compases con izquierda y derecha invertidas, avisados un compás antes (HUD) y con los colores de la pista intercambiados (`mirror_mix`). RNG propio (`mirror`): no cambia los obstáculos. Solo afecta la entrada humana (GameManager invierte la dirección); el piloto automático de los tests no lo necesita.
+- **Jefes con estilo** (`Boss.Style`, `DifficultyConfig.boss_style/boss_name`). Usan `neon_boss.gdshader` (neón sin niebla): lejos y sobre cielos claros la niebla los borraba. Los temas claros pueden definir colores oscuros de jefe (`&"boss"`), así OUROBOROS se lee como silueta sobre el sol rosa. Se rearman solo si cambia el jefe (no en cada reintento).
+- **Premios por jefe** (`boss:<título del nivel>` en el armario): cada jefe desbloquea lo suyo. Más cosméticos: 24 gorros, 15 skins y 11 estelas; nuevos desbloqueos por 30 misiones y racha de 14 días.
+- **Arte nuevo** al final de `generate_art.gd` (monolitos, agujas, servidores): misma semilla, las imágenes anteriores no cambian (verificado byte a byte).
+- La advertencia de recursos de audio al cerrar el juego es la carrera conocida con el hilo de audio (ver 38499a0); no afecta al juego.

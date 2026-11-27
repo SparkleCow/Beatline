@@ -1,9 +1,9 @@
 # Beatline — guía para Claude
 
 ## El juego
-Runner rítmico 3D por carriles para móvil (vertical). El jugador avanza solo por una pista de neón de 5 carriles: desliza izq/der para cambiar de carril y toca para saltar (toque = salto corto; deslizar arriba y mantener = salto alto). Hay huecos, plataformas elevadas, rampas, muros móviles, tramos sin riel y gemas. Los obstáculos llegan sincronizados con la música.
+Runner rítmico 3D por carriles para móvil (vertical). El jugador avanza solo por una pista de neón de 5 carriles: desliza izq/der para cambiar de carril y toca para saltar (toque = salto corto; deslizar arriba y mantener = salto alto). Hay huecos, plataformas elevadas, rampas, muros móviles, prensas al ritmo, tramos sin riel, tramos ESPEJO (controles invertidos) y gemas. Los obstáculos llegan sincronizados con la música.
 
-- **Niveles estándar** (`LevelCatalog`): la base del juego, de menos a más difícil (meta ~10, hoy 3), cada uno con pista, tema y mecánicas propias (acelerones, curvas, saltos largos, jefe).
+- **Niveles estándar** (`LevelCatalog`): la base del juego, de menos a más difícil (meta ~10, hoy 6: del 4 al 6 son HARDCORE), cada uno con pista, tema y mecánicas propias (acelerones, curvas, saltos largos, prensas, espejo, jefes).
 - **Gancho:** nivel diario (en el menú solo se pueden jugar hoy y ayer). Una semilla derivada de la fecha UTC genera el nivel **y** la música del día; todos juegan lo mismo ese día.
 - **Música procedural:** generada por código desde la semilla (bombo, caja, hi-hat, bajo, melodía; pentatónica / menor natural; 110–140 BPM). Cero música con derechos.
 - **Estética (hito 3):** geométrica, neón sobre oscuro, glow, partículas, solo primitivas generadas por código.
@@ -12,7 +12,7 @@ Runner rítmico 3D por carriles para móvil (vertical). El jugador avanza solo p
 - **Prioridad absoluta:** fluido en celulares de gama baja.
 
 ## Stack
-- **Godot 4.7.2-stable** (instalado en este PC en `C:\Users\Administrador\Tools\godot\`, ejecutable de consola `Godot_v4.7.2-stable_win64_console.exe`). En otro PC: descargar la misma versión de https://github.com/godotengine/godot/releases/tag/4.7.2-stable y definir `GODOT=/ruta/al/ejecutable` o ponerlo en el PATH como `godot`.
+- **Godot 4.7.2-stable** (en los PCs de desarrollo va en `~/Tools/godot/`, ejecutable de consola `Godot_v4.7.2-stable_win64_console.exe`; ahí lo busca `tools/godot.sh`). En otro PC: descargar la misma versión de https://github.com/godotengine/godot/releases/tag/4.7.2-stable y definir `GODOT=/ruta/al/ejecutable` o ponerlo en el PATH como `godot`.
 - GDScript con tipado estático. Renderer **Mobile** (con fallback a OpenGL; web usa Compatibility).
 - Git + Git LFS (audio, imágenes, fuentes, modelos). Trabajar en la rama `dev`.
 
@@ -25,7 +25,7 @@ Runner rítmico 3D por carriles para móvil (vertical). El jugador avanza solo p
 | `scripts/level/` | `level_pattern` (lógica pura del nivel), `obstacle_spawner`, `obstacle`, `lane_track`, `level_catalog` (niveles estándar), `speed_profile` (acelerones: distancia recorrida desde el reloj) |
 | `scripts/player/` | `player_controller`, `input_handler` |
 | `scripts/audio/` | `music_generator`, `synth_voices`, `drum_pattern`, `track_library` + `track_player` (pistas .ogg), `sfx_player` |
-| `scripts/fx/` | `neon_fx` (pulso, scroll y curvas como globales de shader), `level_theme` (cielo, pista, niebla y paleta por nivel), `boss` (mini jefe), `camera_rig` (cámara estable), `neon_palette` |
+| `scripts/fx/` | `neon_fx` (pulso, scroll y curvas como globales de shader), `level_theme` (cielo, pista, niebla y paleta por nivel), `boss` (jefes: KERNEL, GEMINI, OUROBOROS, VOID.EYE), `camera_rig` (cámara estable), `neon_palette` |
 | `scripts/meta/` | Progresión: `player_progress` (gemas, récords, racha, misiones; `user://progress.cfg`), `daily_missions`, `cosmetics` (catálogo), `hat_builder` (gorros con primitivas) |
 | `scripts/ui/` | `hud`, `main_menu`, `neon_theme`, `retro_window`, `segment_display`, `retro_gif`, `debug_overlay`, `missions_page`, `locker_page`, `cosmetic_preview` |
 | `resources/` | Instancias `.tres` de configuración (tempos, escalas, dificultad, pista) |

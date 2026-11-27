@@ -7,7 +7,7 @@ extends Node3D
 ## Estilos (uno por nivel con jefe):
 ## - CORE (KERNEL): núcleo con anillos y fragmentos en órbita.
 ## - TWINS (GEMINI): dos núcleos que giran uno alrededor del otro, unidos por un rayo.
-## - SERPENT (OUROBOROS): serpiente de anillos que ondula y se muerde la cola.
+## - SERPENT (OUROBOROS): serpiente de esferas que ondula y se muerde la cola.
 ## - EYE (VOID.EYE): ojo gigante cuya pupila sigue al jugador.
 ##
 ## Es solo visual: la dificultad de la fase la pone LevelPattern (más densa, más muros móviles).
@@ -34,6 +34,8 @@ const MIN_SCALE: float = 0.55
 const BURST_AMOUNT: int = 110
 const BURST_LIFETIME: float = 1.4
 const BURST_SPEED: float = 26.0
+## Sin niebla: el jefe está lejos y la niebla lo borraba sobre cielos claros.
+const BOSS_SHADER: Shader = preload("res://assets/shaders/neon_boss.gdshader")
 
 # CORE
 const CORE_RADIUS: float = 3.4
@@ -50,9 +52,10 @@ const TWIN_ORBIT: float = 5.5
 const TWIN_SPIN: float = 0.5
 const BEAM_THICKNESS: float = 0.18
 # SERPENT
-const SERPENT_SEGMENTS: int = 14
-const SERPENT_RADIUS: float = 7.0
-const SERPENT_SEGMENT: float = 1.5
+## Esferas macizas y gruesas: sobre un cielo claro, anillos finos se perdían en la niebla.
+const SERPENT_SEGMENTS: int = 18
+const SERPENT_RADIUS: float = 8.0
+const SERPENT_SEGMENT: float = 2.4
 const SERPENT_SPIN: float = 0.25
 const SERPENT_WAVE: float = 1.6
 # EYE
@@ -274,8 +277,7 @@ func _build_twins() -> void:
 func _build_serpent() -> void:
 	for i: int in SERPENT_SEGMENTS:
 		var color: Color = _core_color if i == 0 or i % 3 == 0 else _ring_color
-		_parts.append(_add(_body, _torus(SERPENT_SEGMENT * 0.45, SERPENT_SEGMENT * 0.7), color,
-				CORE_GLOW if i == 0 else RING_GLOW))
+		_parts.append(_add(_body, _sphere(SERPENT_SEGMENT * 0.5), color, CORE_GLOW if i == 0 else RING_GLOW))
 
 
 func _build_eye() -> void:
@@ -340,7 +342,11 @@ static func _torus(inner: float, outer: float) -> TorusMesh:
 static func _add(parent: Node3D, mesh: Mesh, color: Color, glow: float) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
-	instance.material_override = NeonPalette.solid_material(color, glow)
+	var mat := ShaderMaterial.new()
+	mat.shader = BOSS_SHADER
+	mat.set_shader_parameter(&"color", color)
+	mat.set_shader_parameter(&"glow", glow)
+	instance.material_override = mat
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
 	return instance

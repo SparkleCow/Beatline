@@ -2,7 +2,7 @@
 
 Runner rítmico 3D por carriles para móvil. Avanzas solo por una pista neón de 5 carriles: desliza para cambiar de carril y toca para saltar; los obstáculos llegan al ritmo de la música. Hay **niveles estándar** de dificultad creciente (cada uno con su música, su estética y sus mecánicas: acelerones, curvas, saltos largos, jefe) y **un nivel diario** igual para todo el mundo, generado desde la fecha (se pueden jugar el de hoy y el de ayer). Sin música con derechos de autor.
 
-> Estado: prototipo jugable con 3 niveles estándar. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
+> Estado: prototipo jugable con 6 niveles estándar (4–6 hardcore, con jefes), progresión local (gemas, misiones diarias, racha, armario). Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Requisitos
 - **Godot 4.7.2-stable** (estándar, no .NET): https://github.com/godotengine/godot/releases/tag/4.7.2-stable
