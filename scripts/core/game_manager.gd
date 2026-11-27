@@ -45,6 +45,8 @@ const SKY_OVERSCAN: float = 1.4
 const SKY_ASPECT: float = 2.0
 ## Depuración: `-- --invencible` desactiva choques y caídas (para revisar niveles con calma).
 const ARG_INVINCIBLE: String = "--invencible"
+## Compases de aviso antes de un tramo ESPEJO.
+const MIRROR_WARNING_BARS: int = 2
 
 @export var game_config: GameConfig
 @export var music_config: MusicConfig
@@ -303,7 +305,7 @@ func _on_tick(song_time: float) -> void:
 	var pattern: LevelPattern = _spawner.pattern
 	if pattern.in_mirror_span(beat_value):
 		_set_mirror(MirrorState.ON)
-	elif pattern.in_mirror_span(beat_value + float(music_config.beats_per_bar)):
+	elif pattern.in_mirror_span(beat_value + float(music_config.beats_per_bar * MIRROR_WARNING_BARS)):
 		_set_mirror(MirrorState.WARNING)
 	else:
 		_set_mirror(MirrorState.OFF)

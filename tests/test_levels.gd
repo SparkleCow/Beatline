@@ -157,6 +157,10 @@ func test_crushers_pump_on_the_beat() -> void:
 	assert_almost(ObstacleSpawner.crusher_lift(0.0, true), 1.0, EPS, "señuelo arriba al llegar")
 	assert_almost(ObstacleSpawner.crusher_lift(-3.5, false), 1.0, EPS, "la sólida sube en los medios tiempos")
 	assert_almost(ObstacleSpawner.crusher_lift(-3.5, true), 0.0, EPS, "el señuelo baja en los medios tiempos")
+	# Antes de llegar quedan fijas en su posición final (se leen, no se memorizan).
+	for x: float in [-1.9, -1.0, -0.5]:
+		assert_almost(ObstacleSpawner.crusher_lift(x, false), 0.0, EPS, "sólida fija abajo en %.1f" % x)
+		assert_almost(ObstacleSpawner.crusher_lift(x, true), 1.0, EPS, "señuelo fijo arriba en %.1f" % x)
 	# Todo el cruce con el jugador (±0.15 beat) queda dentro de la ventana.
 	for x: float in [-0.15, -0.05, 0.05, 0.15]:
 		assert_almost(ObstacleSpawner.crusher_lift(x, false), 0.0, EPS, "sólida abajo en %.2f" % x)
@@ -208,3 +212,21 @@ func test_hardcore_stages_have_distinct_bosses() -> void:
 		boss.setup(150.0, 8.0, 40.0, Color.RED, Color.WHITE, style as Boss.Style)
 		assert_true(boss.get_child_count() >= 2, "el jefe %d se arma" % style)
 		boss.free()
+
+
+func test_jumps_clear_gaps_with_human_margin() -> void:
+	# Distancia que recorre el mundo durante un salto completo (a velocidad base, la más lenta).
+	var full_jump: float = _game.jump_duration_beats * _game.units_per_beat
+	assert_true(_game.gap_long_length < full_jump * 0.8,
+			"el abismo (%.1f) deja margen al salto completo (%.1f)" % [_game.gap_long_length, full_jump])
+	assert_true(_game.gap_short_length < full_jump * 0.4, "el hueco corto se cruza con un toque")
+	assert_true(_game.platform_size.z > _game.player_size.z * 4.0, "la plataforma se puede recorrer")
+
+
+func test_hardcore_keeps_human_margins() -> void:
+	for stage: LevelCatalog.Stage in LevelCatalog.stages():
+		var d: DifficultyConfig = stage.difficulty
+		assert_true(d.min_reaction_time >= 0.36, "%s: reacción >= 0.36 s" % stage.title)
+		assert_true(d.min_time_per_lane_move >= 0.2, "%s: >= 0.2 s por carril" % stage.title)
+		for s: Vector2 in d.speed_sections:
+			assert_true(s.y <= 1.35, "%s: acelerón x%.2f demasiado brusco" % [stage.title, s.y])

@@ -22,6 +22,9 @@ enum Kind { EMPTY = 0, WALL = 1, LOW = 2, GAP = 3, LONG_GAP = 4, PLATFORM = 5, R
 
 const NO_GEM: int = -1
 const BASE_LANE_COUNT: int = 3
+## Carriles extra que puede bloquear una fila cuando hay más de 3 (más = filas casi cerradas
+## que obligan a cruzar media pista en una fracción de segundo).
+const MAX_EXTRA_BLOCKED: int = 1
 
 ## Resolución de beats candidatos (0.5 = contratiempos posibles).
 const BEAT_SUBDIVISION: float = 0.5
@@ -409,7 +412,7 @@ func _fill_blocks(lanes: PackedInt32Array, progress: float, can_jump: bool, boss
 		blocked = 2
 	# Con más de 3 carriles se bloquean más para mantener la presión.
 	if lane_count > BASE_LANE_COUNT:
-		blocked += _rng.randi_range(0, lane_count - BASE_LANE_COUNT)
+		blocked += _rng.randi_range(0, mini(lane_count - BASE_LANE_COUNT, MAX_EXTRA_BLOCKED))
 	blocked = mini(blocked, lane_count - 1)
 	var free_lanes: Array[int] = []
 	for i: int in lane_count:

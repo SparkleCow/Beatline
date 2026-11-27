@@ -54,7 +54,7 @@ static func stages() -> Array[Stage]:
 			_variant(NORMAL_DIFFICULTY, "Nivel 1", {
 				&"gap_probability": 0.18, &"platform_probability": 0.15, &"gem_probability": 0.4,
 				&"speed_sections": PackedVector2Array([
-					Vector2(32, 1.2), Vector2(64, 1.0), Vector2(96, 1.3), Vector2(128, 1.0),
+					Vector2(32, 1.1), Vector2(64, 1), Vector2(96, 1.15), Vector2(128, 1),
 				]),
 				&"bend_sections": PackedVector3Array([
 					Vector3(16, 0.0015, 0.0), Vector3(48, -0.0018, 0.0), Vector3(80, 0.0, -0.0012),
@@ -68,7 +68,7 @@ static func stages() -> Array[Stage]:
 				&"platform_probability": 0.35, &"long_gap_probability": 0.3, &"gap_probability": 0.15,
 				&"full_gap_probability": 0.08, &"mover_probability": 0.15, &"open_edge_probability": 0.2,
 				&"speed_sections": PackedVector2Array([
-					Vector2(32, 1.25), Vector2(64, 1.0), Vector2(96, 1.4), Vector2(128, 1.15), Vector2(160, 1.45),
+					Vector2(32, 1.125), Vector2(64, 1), Vector2(96, 1.2), Vector2(128, 1.075), Vector2(160, 1.225),
 				]),
 				&"bend_sections": PackedVector3Array([
 					Vector3(8, 0.0025, -0.0008), Vector3(40, -0.003, 0.0), Vector3(72, 0.0, -0.0015),
@@ -78,14 +78,14 @@ static func stages() -> Array[Stage]:
 	# 3 — Señal negra: muros móviles, sin rieles, acelerones fuertes y el jefe KERNEL al final.
 	_stages.append(Stage.new("BLACK_SIGNAL.DLL", "muros móviles · sin riel · JEFE", 150003,
 			_variant(HARD_DIFFICULTY, "Nivel 3", {
-				&"start_density": 0.95, &"mover_probability": 0.45, &"open_edge_probability": 0.5,
+				&"start_density": 0.8, &"mover_probability": 0.45, &"open_edge_probability": 0.5,
 				&"long_gap_probability": 0.25, &"ramp_gate_probability": 0.08, &"ramp_over_abyss": true,
-				&"ramp_flight_beats": 2.5, &"offbeat_unlock_progress": 0.1, &"offbeat_probability": 0.55,
-				&"min_reaction_time": 0.32, &"boss_start_bar": 52, &"boss_density": 1.0,
+				&"ramp_flight_beats": 2.5, &"offbeat_unlock_progress": 0.1, &"offbeat_probability": 0.4,
+				&"min_reaction_time": 0.38, &"boss_start_bar": 52, &"boss_density": 0.9,
 				&"boss_mover_probability": 0.6,
 				&"speed_sections": PackedVector2Array([
-					Vector2(16, 1.2), Vector2(48, 1.35), Vector2(96, 1.1), Vector2(128, 1.5),
-					Vector2(176, 1.25), Vector2(208, 1.5),
+					Vector2(16, 1.1), Vector2(48, 1.175), Vector2(96, 1.05), Vector2(128, 1.25),
+					Vector2(176, 1.125), Vector2(208, 1.25),
 				]),
 				&"bend_sections": PackedVector3Array([
 					Vector3(8, -0.002, 0.0), Vector3(32, 0.003, -0.0008), Vector3(64, -0.0035, -0.001),
@@ -97,13 +97,13 @@ static func stages() -> Array[Stage]:
 	# 4 — Sigilo neón: prensas al ritmo (leer en qué tiempo bajan) y el jefe doble GEMINI.
 	_stages.append(Stage.new("NEON_SIGIL.EXE", "HARDCORE · prensas · jefe GEMINI", 142004,
 			_variant(HARD_DIFFICULTY, "Nivel 4", {
-				&"start_density": 0.95, &"min_reaction_time": 0.32, &"min_time_per_lane_move": 0.17,
+				&"start_density": 0.8, &"min_reaction_time": 0.38, &"min_time_per_lane_move": 0.2,
 				&"crusher_probability": 0.55, &"crusher_decoy_probability": 0.35, &"mover_probability": 0.25,
-				&"offbeat_unlock_progress": 0.05, &"offbeat_probability": 0.55, &"long_gap_probability": 0.25,
+				&"offbeat_unlock_progress": 0.05, &"offbeat_probability": 0.4, &"long_gap_probability": 0.25,
 				&"boss_start_bar": 54, &"boss_style": Boss.Style.TWINS, &"boss_name": "GEMINI.EXE",
 				&"boss_mover_probability": 0.5,
 				&"speed_sections": PackedVector2Array([
-					Vector2(16, 1.2), Vector2(64, 1.35), Vector2(112, 1.15), Vector2(144, 1.45), Vector2(216, 1.55),
+					Vector2(16, 1.1), Vector2(64, 1.175), Vector2(112, 1.075), Vector2(144, 1.225), Vector2(216, 1.275),
 				]),
 				&"bend_sections": PackedVector3Array([
 					Vector3(8, 0.0025, 0.0), Vector3(40, -0.003, -0.001), Vector3(80, 0.0035, 0.0),
@@ -113,15 +113,15 @@ static func stages() -> Array[Stage]:
 	# 5 — Corazón de cromo: tramos ESPEJO, saltos largos, plataformas y la serpiente OUROBOROS.
 	_stages.append(Stage.new("CHROME_HEART.SYS", "HARDCORE · espejo · jefe OUROBOROS", 156005,
 			_variant(HARD_DIFFICULTY, "Nivel 5", {
-				&"start_density": 0.95, &"min_reaction_time": 0.31, &"min_time_per_lane_move": 0.17,
-				&"mirror_probability": 0.4, &"ramp_gate_probability": 0.12, &"ramp_flight_beats": 3.0,
+				&"start_density": 0.8, &"min_reaction_time": 0.37, &"min_time_per_lane_move": 0.2,
+				&"mirror_probability": 0.3, &"ramp_gate_probability": 0.12, &"ramp_flight_beats": 3.0,
 				&"ramp_over_abyss": true, &"platform_probability": 0.3, &"crusher_probability": 0.3,
 				&"crusher_decoy_probability": 0.2, &"mover_probability": 0.3, &"open_edge_probability": 0.3,
-				&"offbeat_unlock_progress": 0.05, &"offbeat_probability": 0.6,
+				&"offbeat_unlock_progress": 0.05, &"offbeat_probability": 0.45,
 				&"boss_start_bar": 60, &"boss_style": Boss.Style.SERPENT, &"boss_name": "OUROBOROS.SYS",
 				&"boss_mover_probability": 0.55,
 				&"speed_sections": PackedVector2Array([
-					Vector2(16, 1.25), Vector2(56, 1.45), Vector2(104, 1.2), Vector2(152, 1.55), Vector2(240, 1.6),
+					Vector2(16, 1.125), Vector2(56, 1.225), Vector2(104, 1.1), Vector2(152, 1.275), Vector2(240, 1.3),
 				]),
 				&"bend_sections": PackedVector3Array([
 					Vector3(8, -0.003, -0.001), Vector3(36, 0.0035, 0.0), Vector3(72, -0.004, -0.0012),
@@ -131,16 +131,16 @@ static func stages() -> Array[Stage]:
 	# 6 — Catedral del vacío: todo junto, a 170 BPM, y el ojo VOID.EYE que te sigue.
 	_stages.append(Stage.new("VOID_CATHEDRAL.DLL", "HARDCORE · todo junto · jefe VOID.EYE", 170006,
 			_variant(HARD_DIFFICULTY, "Nivel 6", {
-				&"start_density": 1.0, &"max_density": 1.0, &"ramp_bars": 8, &"min_reaction_time": 0.3,
-				&"min_time_per_lane_move": 0.16, &"offbeat_unlock_progress": 0.0, &"offbeat_probability": 0.65,
-				&"mirror_probability": 0.35, &"crusher_probability": 0.45, &"crusher_decoy_probability": 0.3,
+				&"start_density": 0.85, &"max_density": 0.92, &"ramp_bars": 8, &"min_reaction_time": 0.36,
+				&"min_time_per_lane_move": 0.2, &"offbeat_unlock_progress": 0.0, &"offbeat_probability": 0.45,
+				&"mirror_probability": 0.25, &"crusher_probability": 0.45, &"crusher_decoy_probability": 0.3,
 				&"mover_probability": 0.4, &"open_edge_probability": 0.55, &"long_gap_probability": 0.3,
 				&"ramp_gate_probability": 0.1, &"ramp_flight_beats": 2.5, &"ramp_over_abyss": true,
 				&"boss_start_bar": 64, &"boss_style": Boss.Style.EYE, &"boss_name": "VOID.EYE",
 				&"boss_mover_probability": 0.6,
 				&"speed_sections": PackedVector2Array([
-					Vector2(8, 1.2), Vector2(48, 1.4), Vector2(96, 1.25), Vector2(144, 1.6), Vector2(200, 1.35),
-					Vector2(256, 1.65),
+					Vector2(8, 1.1), Vector2(48, 1.2), Vector2(96, 1.125), Vector2(144, 1.3), Vector2(200, 1.175),
+					Vector2(256, 1.325),
 				]),
 				&"bend_sections": PackedVector3Array([
 					Vector3(8, 0.003, -0.001), Vector3(32, -0.004, 0.0), Vector3(64, 0.004, -0.0015),

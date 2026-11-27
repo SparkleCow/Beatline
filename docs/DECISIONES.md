@@ -145,3 +145,13 @@ Pedido del dueño: 3 niveles más hardcore, más ítems y diseños, otras cancio
 - **Premios por jefe** (`boss:<título del nivel>` en el armario): cada jefe desbloquea lo suyo. Más cosméticos: 24 gorros, 15 skins y 11 estelas; nuevos desbloqueos por 30 misiones y racha de 14 días.
 - **Arte nuevo** al final de `generate_art.gd` (monolitos, agujas, servidores): misma semilla, las imágenes anteriores no cambian (verificado byte a byte).
 - La advertencia de recursos de audio al cerrar el juego es la carrera conocida con el hilo de audio (ver 38499a0); no afecta al juego.
+
+## 2026-11-27 — Jugabilidad más justa (tras la primera prueba del dueño)
+Feedback: estéticamente bien, pero difícil e injusto; las prensas obligaban a aprenderse el mapa. Todos los niveles pecaban igual.
+- **Mundo más lento:** `units_per_beat` 9 → 8. Huecos (2,6 / 6,2) y plataforma (8) escalados para que el salto completo siga cruzando con margen (hay test).
+- **Filas menos cerradas:** con 5 carriles, como mucho 1 carril extra bloqueado (`MAX_EXTRA_BLOCKED`); antes podían cerrarse 4 de 5 y obligar a cruzar media pista.
+- **Márgenes humanos:** Normal 0,45 s de reacción y 0,25 s por carril; Difícil 0,4 / 0,22; los niveles estándar nunca bajan de 0,36 / 0,2 (hay test). Densidades más bajas.
+- **Acelerones a la mitad** (máximo ×1,33 en vez de ×1,65).
+- **Prensas legibles:** 2 beats antes de llegar dejan de bombear y quedan fijas en su posición final, como el muro móvil. Las que dejan pasar se ven como "fantasmas" (tenues, sin franjas); las sólidas, naranjas a rayas. Lo que se ve es lo que llega.
+- **ESPEJO avisado 2 compases antes** ("SE VIENE EL ESPEJO") y menos frecuente en los niveles 5 y 6.
+- Los niveles diarios también cambian (mismo generador).
